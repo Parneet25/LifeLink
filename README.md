@@ -110,9 +110,17 @@ lifelink/
 ### Option C: Direct Browser Opening
 1. Double-click `index.html` or `standalone.html` to open directly via file protocol (`file:///...`). All local storage persistence, charts, maps, and forms work immediately!
 
+## 🌐 7. Deploy on GitHub Pages
+
+The repository includes a GitHub Actions workflow that publishes the project from the `main` branch. In GitHub, open **Settings → Pages** and set the build and deployment source to **GitHub Actions**. Each push to `main` then deploys the site at:
+
+`https://parneet25.github.io/LifeLink/`
+
+Keep the project folders (`css/`, `js/`, and `assets/`) alongside `index.html`; its relative asset paths are designed to work from the repository subpath. GitHub Pages hosts static files only. By default, LifeLink stores demo data in the current browser's local storage, so it is not shared between visitors or devices. Shared cloud data requires configuring Firebase separately.
+
 ---
 
-## 🔑 7. Demo Accounts & Examiner Viva Shortcuts
+## 🔑 8. Demo Accounts & Examiner Viva Shortcuts
 
 The system includes pre-configured demo credentials and **1-Click Login buttons** inside the Sign In modal for easy testing during practical vivas:
 
@@ -126,7 +134,7 @@ The system includes pre-configured demo credentials and **1-Click Login buttons*
 
 ---
 
-## ☁️ 8. Firebase Configuration (Optional Cloud Mode)
+## ☁️ 9. Firebase Configuration (Optional Cloud Mode)
 
 To connect real Google Firebase services:
 1. Create a project at [Firebase Console](https://console.firebase.google.com/).
@@ -147,7 +155,7 @@ To connect real Google Firebase services:
 
 ---
 
-## 🗺️ 9. Google Maps Configuration (Optional)
+## 🗺️ 10. Google Maps Configuration (Optional)
 
 By default, LifeLink uses **Leaflet + OpenStreetMap**, which is 100% free and requires **zero API keys**. If you wish to switch to Google Maps:
 1. Get an API key from [Google Cloud Console](https://console.cloud.google.com/) with **Maps JavaScript API** enabled.
@@ -158,7 +166,7 @@ By default, LifeLink uses **Leaflet + OpenStreetMap**, which is 100% free and re
 
 ---
 
-## 🛡️ 10. Security, Privacy & Academic Disclaimers
+## 🛡️ 11. Security, Privacy & Academic Disclaimers
 
 1. **Academic Capstone Prototype**: LifeLink is an educational project created for **BTech CSE326**. It is not an authorized blood bank or clinical diagnostic service.
 2. **Clinical Authority**: Final blood compatibility, donor eligibility, and transfusion protocols belong exclusively to qualified medical doctors and authorized blood transfusion centers.
