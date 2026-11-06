@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="LifeLink — Blood Donation Management System. Connecting voluntary blood donors with hospitals and recipients across India. BTech CSE326 Capstone Project.">
+  <meta name="keywords" content="blood donation, voluntary donor, blood bank, healthcare tech, emergency blood, compatibility, BTech CSE326">
+  <title>LifeLink — Every Drop Connects a Life.</title>
+
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome 6 Icons CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+
+  <!-- Leaflet CSS for Map Engine -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+  <!-- LifeLink Custom Design System Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Favicon SVG -->
+  <link rel="icon" type="image/svg+xml" href="assets/icons/logo.svg">
+</head>
+<body>
+
+  <!-- ========================================== -->
+  <!-- EMERGENCY DISCLAIMER & TOP TICKER -->
+  <!-- ========================================== -->
+  <div class="emergency-top-ticker">
+    <span>
+      <i class="fa-solid fa-triangle-exclamation"></i> 
+      <strong>NOTICE:</strong> Your blood donation could be the hope they've been praying. In medical emergencies, immediately dial <strong>108 / 102</strong> or your local emergency hospital.
+    </span>
+    <a href="#track-request"><i class="fa-solid fa-magnifying-glass"></i> Track a Blood Request</a>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- STICKY NAVIGATION BAR -->
+  <!-- ========================================== -->
+  <header class="navbar-sticky">
+    <div class="container navbar-container">
+      <!-- Brand Logo & Identity -->
+      <a href="#home" class="brand-logo-link">
+        <img src="assets/icons/logo.svg" alt="LifeLink Emblem" class="brand-logo-img">
+        <div class="brand-text-group">
+          <span class="brand-name">LifeLink <span style="font-size: 0.65em; color: var(--rose-accent);">●</span></span>
+          <span class="brand-tagline-mini">Every Drop Connects a Life.</span>
+        </div>
+      </a>
+
+      <!-- Desktop Navigation Links -->
+      <nav>
+        <ul class="nav-links">
+          <li><a href="#home" class="nav-link active">Home</a></li>
+          <li><a href="#find-donors" class="nav-link">Find Donors</a></li>
+          <li><a href="#register" class="nav-link">Become a Donor</a></li>
+          <li><a href="#request-blood" class="nav-link">Request Blood</a></li>
+          <li><a href="#about" class="nav-link">About Us</a></li>
+        </ul>
+      </nav>
+
+      <!-- Desktop Auth / CTA Group -->
+      <div class="nav-cta-group" id="nav-auth-actions">
+        <!-- Rendered dynamically by LifeLinkApp based on auth state -->
+      </div>
+
+      <!-- Mobile Hamburger Toggle Button -->
+      <button class="nav-toggle-btn" id="nav-toggle-btn" aria-label="Toggle navigation menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================== -->
+  <!-- MOBILE DRAWER MENU -->
+  <!-- ========================================== -->
+  
+
+  <!-- =================================================================== -->
+  <!-- MAIN CONTENT CONTAINER (ROUTER CONTROLLED VIEWS) -->
+  <!-- =================================================================== -->
+  <main>
+
+    <!-- =============================================================== -->
+    <!-- VIEW 1: HOME PAGE -->
+    <!-- =============================================================== -->
+    <div id="view-home" class="page-view">
+      
+      <!-- HERO SECTION -->
+      <section class="hero-section">
+        <div class="container hero-grid">
+          <div class="hero-content">
+            <div class="hero-pill-badge">
+              <i class="fa-solid fa-heart-pulse" style="color: var(--rose-accent);"></i>
+              Connecting Voluntary Donors with Patients Across India
+            </div>
+            <h1 class="hero-title">
+              Be Someone's <br>
+              <span class="highlight-wine">Reason to Live.</span>
+            </h1>
+            <p class="hero-subtitle">
+              LifeLink bridges the critical delay between blood seekers and voluntary donors through privacy-safe matching, intelligent compatibility verification, and direct hospital coordination.
+            </p>
+            <div class="hero-actions">
+              <a href="#find-donors" class="btn btn-primary btn-lg">
+                <i class="fa-solid fa-magnifying-glass"></i> Find a Donor
+              </a>
+              <a href="#register" class="btn btn-secondary btn-lg">
+                <i class="fa-solid fa-hand-holding-heart"></i> Become a Donor
+              </a>
+              <a href="#request-blood" class="btn btn-outline btn-lg" style="color: var(--emergency); border-color: var(--emergency);">
+                <i class="fa-solid fa-triangle-exclamation"></i> Emergency Request
+              </a>
+            </div>
+            
+            <div class="hero-trust-badges">
+              <div class="trust-item">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>100% Privacy Protected</span>
+              </div>
+              <div class="trust-item">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>90-Day Cooldown Safe</span>
+              </div>
+              <div class="trust-item">
+                <i class="fa-solid fa-hospital-user"></i>
+                <span>NBTC Aligned</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <img src="assets/illustrations/hero-healthcare.svg" alt="LifeLink Healthcare Network Vector Graphic" class="hero-img">
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION A: IMPACT STATISTICS (Live Calculated from DB) -->
+      <section class="stats-section">
+        <div class="container">
+          <div class="stats-card-container">
+            <div class="stat-item">
+              <div class="stat-icon-wrapper">
+                <i class="fa-solid fa-users"></i>
+              </div>
+              <div>
+                <div class="stat-number" id="stat-total-donors">0</div>
+                <div class="stat-label">Registered Donors</div>
+              </div>
+            </div>
+
+            <div class="stat-item">
+              <div class="stat-icon-wrapper">
+                <i class="fa-solid fa-hand-holding-droplet"></i>
+              </div>
+              <div>
+                <div class="stat-number" id="stat-total-requests">0</div>
+                <div class="stat-label">Blood Requests Submitted</div>
+              </div>
+            </div>
+
+            <div class="stat-item">
+              <div class="stat-icon-wrapper">
+                <i class="fa-solid fa-circle-check" style="color: var(--success);"></i>
+              </div>
+              <div>
+                <div class="stat-number" id="stat-fulfilled-requests">0</div>
+                <div class="stat-label">Requests Fulfilled</div>
+              </div>
+            </div>
+
+            <div class="stat-item">
+              <div class="stat-icon-wrapper">
+                <i class="fa-solid fa-city"></i>
+              </div>
+              <div>
+                <div class="stat-number" id="stat-cities-count">0</div>
+                <div class="stat-label">Cities Covered Across India</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION B: HOW LIFELINK WORKS -->
+      <section class="section-wrapper">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge"><i class="fa-solid fa-route"></i> Streamlined Workflow</span>
+            <h2 class="section-title">How LifeLink Connects Lives</h2>
+            <p class="section-desc">Designed to minimize bureaucratic friction during critical clinical emergencies while maintaining ironclad donor privacy.</p>
+          </div>
+
+          <div class="steps-grid">
+            <div class="step-card">
+              <div class="step-num-pill">1</div>
+              <h3 class="step-title">Register as a Donor</h3>
+              <p class="step-desc">Provide your blood group, age, and approximate city. Choose whether to make your profile discoverable for voluntary appeals.</p>
+            </div>
+
+            <div class="step-card">
+              <div class="step-num-pill">2</div>
+              <h3 class="step-title">Search or Appeal</h3>
+              <p class="step-desc">Filter active donors by city, PIN code, and compatible blood group, or post a hospital-verified emergency blood request.</p>
+            </div>
+
+            <div class="step-card">
+              <div class="step-num-pill">3</div>
+              <h3 class="step-title">Safe Contact Relay</h3>
+              <p class="step-desc">Connect without compromising personal details. Donors receive encrypted relay notifications to accept and communicate safely.</p>
+            </div>
+
+            <div class="step-card">
+              <div class="step-num-pill">4</div>
+              <h3 class="step-title">Hospital Coordination</h3>
+              <p class="step-desc">Coordinate directly with the recipient's authorized blood bank or transfusion center for safe cross-matching and collection.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION C: BLOOD DONATION AWARENESS & MYTHS -->
+      <section class="section-wrapper section-alt">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge"><i class="fa-solid fa-book-medical"></i> Clinical Awareness</span>
+            <h2 class="section-title">Why Voluntary Donation Matters</h2>
+            <p class="section-desc">Every 2 seconds, someone in India needs blood. A single unit of donated blood can save up to 3 separate lives through component separation.</p>
+          </div>
+
+          <div class="awareness-grid">
+            <!-- Medical Criteria -->
+            <div class="criteria-card">
+              <h3 style="font-size: 1.35rem; color: var(--burgundy-deep); margin-bottom: 0.5rem;">
+                <i class="fa-solid fa-clipboard-check" style="color: var(--wine-primary);"></i> Medical Eligibility Guidelines
+              </h3>
+              <p style="font-size: 0.9rem; color: var(--text-secondary);">Per National Blood Transfusion Council (NBTC) India standards:</p>
+              
+              <div class="checklist-group">
+                <div class="check-item">
+                  <i class="fa-solid fa-circle-check check-icon"></i>
+                  <div>
+                    <strong>Age Requirement:</strong> Between 18 and 65 years of age.
+                  </div>
+                </div>
+                <div class="check-item">
+                  <i class="fa-solid fa-circle-check check-icon"></i>
+                  <div>
+                    <strong>Weight & Hemoglobin:</strong> Minimum 45 kg body weight; Hemoglobin level ≥ 12.5 g/dL.
+                  </div>
+                </div>
+                <div class="check-item">
+                  <i class="fa-solid fa-circle-check check-icon"></i>
+                  <div>
+                    <strong>Safe Donation Interval:</strong> 90 days (3 months) for males; 120 days (4 months) for females.
+                  </div>
+                </div>
+                <div class="check-item">
+                  <i class="fa-solid fa-circle-check check-icon"></i>
+                  <div>
+                    <strong>Good General Health:</strong> Free from active fever, cold, cardiac illness, or major recent surgery.
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-top: 2rem;">
+                <a href="#register" class="btn btn-primary" style="width: 100%;">
+                  <i class="fa-solid fa-user-plus"></i> Join as a Voluntary Donor
+                </a>
+              </div>
+            </div>
+
+            <!-- Common Myths vs Facts -->
+            <div class="myths-card">
+              <h3 style="font-size: 1.35rem; color: var(--burgundy-deep); margin-bottom: 0.5rem;">
+                <i class="fa-solid fa-lightbulb" style="color: var(--warning);"></i> Common Myths vs Scientific Facts
+              </h3>
+              <p style="font-size: 0.9rem; color: var(--text-secondary);">Dispelling prevalent misunderstandings regarding blood donation:</p>
+
+              <div style="margin-top: 1.25rem;">
+                <div class="myth-item">
+                  <div class="myth-label">Myth</div>
+                  <div class="myth-question">"Donating blood makes you physically weak or anemic."</div>
+                  <div class="myth-fact">
+                    <strong>Fact:</strong> The human body replenishes lost blood plasma within 24 to 48 hours. Red blood cells naturally regenerate completely within a few weeks without any lasting weakness.
+                  </div>
+                </div>
+
+                <div class="myth-item">
+                  <div class="myth-label">Myth</div>
+                  <div class="myth-question">"You can contract infectious diseases like HIV from donating."</div>
+                  <div class="myth-fact">
+                    <strong>Fact:</strong> Licensed blood donation centers use strictly sterile, single-use disposable needles and collection bags. The process is 100% contamination-free.
+                  </div>
+                </div>
+
+                <div class="myth-item">
+                  <div class="myth-label">Myth</div>
+                  <div class="myth-question">"Vegetarians or people on medication can never donate."</div>
+                  <div class="myth-fact">
+                    <strong>Fact:</strong> Diet has zero impact on eligibility as long as iron/Hb levels are healthy. Common medications like blood pressure pills do not disqualify you unless explicitly advised.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION D: BLOOD GROUPS INFORMATION -->
+      <section class="section-wrapper">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge"><i class="fa-solid fa-dna"></i> ABO & Rh Spectrum</span>
+            <h2 class="section-title">The Eight Major Blood Groups</h2>
+            <p class="section-desc">Click on any blood type card below to view its clinical profile, population prevalence across India, and cellular compatibility.</p>
+          </div>
+
+          <div class="blood-groups-grid" id="blood-groups-grid-container">
+            <!-- Dynamically populated by setupBloodGroupCards -->
+          </div>
+
+          <div id="selected-blood-group-details">
+            <!-- Dynamically populated when a card is selected -->
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION E: BLOOD COMPATIBILITY MATRIX -->
+      <section class="section-wrapper section-alt">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge"><i class="fa-solid fa-table-cells"></i> Compatibility Chart</span>
+            <h2 class="section-title">Red Blood Cell Compatibility Matrix</h2>
+            <p class="section-desc">Interactive compatibility guide for transfusions of packed red blood cells (pRBCs).</p>
+          </div>
+
+          <div class="matrix-container">
+            <div class="matrix-legend">
+              <div class="legend-chip">
+                <span class="legend-color" style="background: var(--success);"></span>
+                <span><strong>Compatible Match (✓)</strong></span>
+              </div>
+              <div class="legend-chip">
+                <span class="legend-color" style="background: #E5E7EB;"></span>
+                <span>Incompatible</span>
+              </div>
+              <div class="legend-chip">
+                <span style="background: var(--wine-primary); color: #FFF; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem;">O-</span>
+                <span>Universal RBC Donor</span>
+              </div>
+              <div class="legend-chip">
+                <span style="background: var(--wine-primary); color: #FFF; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem;">AB+</span>
+                <span>Universal RBC Recipient</span>
+              </div>
+            </div>
+
+            <!-- Table Wrapper -->
+            <div class="table-responsive" id="compat-matrix-table-div">
+              <!-- Rendered by window.BloodCompatibility.renderMatrixTable -->
+            </div>
+
+            <div class="disclaimer-callout">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <p>
+                <strong>MANDATORY CLINICAL DISCLAIMER:</strong> This compatibility matrix is for general academic and educational reference only. Actual transfusions mandate formal laboratory blood typing, antibody screening, and crossmatching conducted by a licensed hospital blood bank. Do not rely on this chart for clinical diagnosis or self-treatment.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /#view-home -->
+
+
+    <!-- =============================================================== -->
+    <!-- VIEW 2: FIND A DONOR -->
+    <!-- =============================================================== -->
+    <div id="view-find-donors" class="page-view" style="display: none;">
+      <section class="section-wrapper">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge"><i class="fa-solid fa-magnifying-glass"></i> Verified Volunteer Network</span>
+            <h2 class="section-title">Find Compatible Blood Donors</h2>
+            <p class="section-desc">Search discoverable voluntary donors by blood type and city. All personal numbers and addresses are safeguarded via our protected relay.</p>
+          </div>
+
+          <!-- Search & Filter Card -->
+          <div class="search-filter-card">
+            <div class="filter-view-tabs">
+              <span style="font-weight: 700; color: var(--burgundy-deep);" id="donors-found-count">Loading Donors...</span>
+              <div class="view-toggle-btns">
+                <button class="view-btn active" id="btn-view-list" onclick="window.LifeLinkApp.switchDonorView('list')">
+                  <i class="fa-solid fa-list"></i> List View
+                </button>
+                <button class="view-btn" id="btn-view-map" onclick="window.LifeLinkApp.switchDonorView('map')">
+                  <i class="fa-solid fa-map-location-dot"></i> Map View
+                </button>
+              </div>
+            </div>
+
+            <div class="filter-grid">
+              <div class="form-group">
+                <label class="form-label" for="filter-blood-group">Required Blood Group</label>
+                <select class="form-control" id="filter-blood-group">
+                  <option value="ALL">All Blood Groups</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="filter-state">State / Region</label>
+                <select class="form-control" id="filter-state">
+                  <option value="ALL">All States in India</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="filter-city">City Name</label>
+                <input type="text" class="form-control" id="filter-city" placeholder="e.g. Mumbai, New Delhi">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="filter-pin">PIN Code</label>
+                <input type="text" class="form-control" id="filter-pin" maxlength="6" placeholder="e.g. 400001">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="filter-availability">Availability</label>
+                <select class="form-control" id="filter-availability">
+                  <option value="ALL">All Donors</option>
+                  <option value="Available" selected>Available Now</option>
+                  <option value="Cooldown">In Cooldown</option>
+                </select>
+              </div>
+
+              <div style="display: flex; gap: 0.5rem; align-items: flex-end;">
+                <button class="btn btn-secondary" onclick="window.LifeLinkApp.resetFilters()" title="Reset Filters">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </button>
+              </div>
+
+              <div class="form-full" style="padding-top: 0.5rem;">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="filter-compatible-check">
+                  <span><strong>Include Compatible Donor Types</strong> (e.g., if searching for B+, also show O-, O+, B-)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- LIST VIEW CONTAINER -->
+          <div class="donors-grid" id="donors-list-container">
+            <!-- Dynamically populated by LifeLinkApp.renderDonorResults -->
+          </div>
+
+          <!-- MAP VIEW CONTAINER -->
+          <div id="donors-map-container" style="display: none;">
+            <div style="margin-bottom: 1.25rem; display: flex; gap: 0.75rem; max-width: 520px;">
+              <input type="text" class="form-control" id="map-search-city-input" placeholder="Search city location on map (e.g. Mumbai, Bengaluru, Delhi)...">
+              <button class="btn btn-primary" onclick="window.LifeLinkApp.searchMapCity()">
+                <i class="fa-solid fa-location-crosshairs"></i> Pan Map
+              </button>
+            </div>
+            <div class="map-view-container">
+              <div id="donor-map-div"></div>
+              <div class="map-control-overlay">
+                <strong style="color: var(--burgundy-deep);"><i class="fa-solid fa-shield-halved"></i> Privacy-Safe Mapping</strong>
+                <p style="margin: 0.25rem 0 0 0; color: var(--text-secondary); font-size: 0.775rem;">
+                  Pins represent city clusters. Exact residential addresses are never gathered or mapped.
+                </p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div><!-- /#view-find-donors -->
+
+
+    <!-- =============================================================== -->
+    <!-- VIEW 3: BECOME A DONOR (REGISTRATION) -->
+    <!-- =============================================================== -->
+    <div id="view-register" class="page-view" style="display: none;">
+      <section class="section-wrapper">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge"><i class="fa-solid fa-hand-holding-heart"></i> Save Lives</span>
+            <h2 class="section-title">Register as a Voluntary Blood Donor</h2>
+            <p class="section-desc">Join our trusted network of humanitarian volunteers. Your contact details remain confidential and are accessed exclusively through privacy-safe patient requests.</p>
+          </div>
+
+          <div class="form-card">
+            <form id="donor-registration-form" novalidate>
+              <div class="form-grid">
+                
+                <!-- Full Name -->
+                <div class="form-group form-full">
+                  <label class="form-label" for="reg-name">Full Legal Name *</label>
+                  <input type="text" class="form-control" id="reg-name" placeholder="e.g. Priya Sharma" required>
+                  <div class="form-feedback">Please enter your legal full name.</div>
+                </div>
+
+                <!-- Age -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-age">Age (Years) * <span class="optional">Must be 18–65</span></label>
+                  <input type="number" class="form-control" id="reg-age" min="18" max="65" placeholder="e.g. 24" required>
+                  <div class="form-feedback">Age must be between 18 and 65 years.</div>
+                </div>
+
+                <!-- Gender -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-gender">Gender <span class="optional">Optional</span></label>
+                  <select class="form-control" id="reg-gender">
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Non-binary">Non-binary</option>
+                    <option value="Prefer not to say">Prefer not to say</option>
+                  </select>
+                </div>
+
+                <!-- Blood Group -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-blood-group">Blood Group *</label>
+                  <select class="form-control" id="reg-blood-group" required>
+                    <option value="">Select Blood Group</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                  </select>
+                </div>
+
+                <!-- State -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-state">State *</label>
+                  <select class="form-control" id="reg-state" required>
+                    <option value="">Select State</option>
+                  </select>
+                </div>
+
+                <!-- City -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-city">City / Locality *</label>
+                  <select class="form-control" id="reg-city" required>
+                    <option value="">Select City</option>
+                  </select>
+                </div>
+
+                <!-- PIN Code -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-pincode">Postal PIN Code * <span class="optional">6 Digits</span></label>
+                  <input type="text" class="form-control" id="reg-pincode" maxlength="6" placeholder="e.g. 110001" required>
+                </div>
+
+                <!-- Mobile Number -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-phone">Contact Mobile Number * <span class="optional">Indian 10-digit</span></label>
+                  <input type="tel" class="form-control" id="reg-phone" maxlength="10" placeholder="e.g. 9811234567" required>
+                </div>
+
+                <!-- Email -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-email">Email Address *</label>
+                  <input type="email" class="form-control" id="reg-email" placeholder="e.g. priya@example.com" required>
+                </div>
+
+                <!-- Last Donation Date -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-last-date">Last Blood Donation Date <span class="optional">Optional</span></label>
+                  <input type="date" class="form-control" id="reg-last-date">
+                </div>
+
+                <!-- Password for Account Authentication -->
+                <div class="form-group">
+                  <label class="form-label" for="reg-password">Account Password * <span class="optional">Min 6 characters</span></label>
+                  <input type="password" class="form-control" id="reg-password" placeholder="••••••••" required>
+                </div>
+
+                <!-- Consent Safeguards -->
+                <div class="form-full consent-box">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="reg-consent-store" required checked>
+                    <span>
+                      <strong>Consent to Secure Data Storage *:</strong> I hereby consent to LifeLink storing my voluntary blood donation profile securely for connecting with patients in emergency need.
+                    </span>
+                  </label>
+
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="reg-consent-public" checked>
+                    <span>
+                      <strong>Consent to Approximate City Discovery:</strong> I authorize LifeLink to display my masked name, blood group, and city (without exposing my telephone or email) in donor search results.
+                    </span>
+                  </label>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="form-full" style="margin-top: 1rem;">
+                  <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">
+                    <i class="fa-solid fa-heart-circle-check"></i> Complete Donor Registration
+                  </button>
+                  <p style="font-size: 0.8rem; text-align: center; color: var(--text-muted); margin-top: 0.75rem;">
+                    <i class="fa-solid fa-lock"></i> All personal records adhere to GDPR principles and can be modified or permanently deleted from your dashboard at any time.
+                  </p>
+                </div>
+
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#view-register -->
+
+
+    <!-- =============================================================== -->
+    <!-- VIEW 4: REQUEST BLOOD -->
+    <!-- =============================================================== -->
+    <div id="view-request-blood" class="page-view" style="display: none;">
+      <section class="section-wrapper">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge" style="background: var(--emergency-bg); color: var(--emergency); border-color: var(--emergency-border);">
+              <i class="fa-solid fa-triangle-exclamation"></i> Blood Appeal Submission
+            </span>
+            <h2 class="section-title">Submit a Blood Request</h2>
+            <p class="section-desc">Broadcast an immediate blood requirement to voluntary donors and coordinate directly with your hospital ward.</p>
+          </div>
+
+          <!-- Emergency Banner -->
+          <div style="max-width: 820px; margin: 0 auto 2rem auto; background: var(--emergency-bg); border: 1.5px solid var(--emergency-border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; display: flex; align-items: flex-start; gap: 1rem;">
+            <i class="fa-solid fa-circle-exclamation" style="font-size: 1.6rem; color: var(--emergency); margin-top: 0.15rem; flex-shrink: 0;"></i>
+            <div>
+              <strong style="color: var(--emergency); font-size: 0.95rem;">CRITICAL MEDICAL PROTOCOL:</strong>
+              <p style="color: #7B1E28; font-size: 0.85rem; margin: 0.25rem 0 0 0; line-height: 1.45;">
+                LifeLink is an academic voluntary coordination system. In acute trauma, catastrophic hemorrhage, or surgical crises, please <strong>immediately contact your hospital blood bank or National Emergency Services (108/102)</strong> before or concurrently with submitting this web request.
+              </p>
+            </div>
+          </div>
+
+          <div class="form-card">
+            <form id="blood-request-form" novalidate>
+              <div class="form-grid">
+                
+                <!-- Requester Name -->
+                <div class="form-group">
+                  <label class="form-label" for="req-name">Requester Name *</label>
+                  <input type="text" class="form-control" id="req-name" placeholder="e.g. Sunil Kapoor" required>
+                </div>
+
+                <!-- Patient Name -->
+                <div class="form-group">
+                  <label class="form-label" for="req-patient-name">Patient Name *</label>
+                  <input type="text" class="form-control" id="req-patient-name" placeholder="e.g. Aarav Kapoor" required>
+                </div>
+
+                <!-- Blood Group Needed -->
+                <div class="form-group">
+                  <label class="form-label" for="req-blood-group">Required Blood Group *</label>
+                  <select class="form-control" id="req-blood-group" required>
+                    <option value="">Select Blood Group</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                  </select>
+                </div>
+
+                <!-- Units Required -->
+                <div class="form-group">
+                  <label class="form-label" for="req-units">Units Required *</label>
+                  <input type="number" class="form-control" id="req-units" min="1" max="10" value="1" required>
+                </div>
+
+                <!-- Urgency Level -->
+                <div class="form-group">
+                  <label class="form-label" for="req-urgency">Urgency Level *</label>
+                  <select class="form-control" id="req-urgency" required>
+                    <option value="Emergency">🔴 Critical Emergency (Immediate)</option>
+                    <option value="Urgent">🟠 Urgent (Within 12 Hours)</option>
+                    <option value="Routine" selected>🟢 Routine (Scheduled Surgery)</option>
+                  </select>
+                </div>
+
+                <!-- Required Date -->
+                <div class="form-group">
+                  <label class="form-label" for="req-date">Required By Date *</label>
+                  <input type="date" class="form-control" id="req-date" required>
+                </div>
+
+                <!-- Hospital Name & Ward -->
+                <div class="form-group form-full">
+                  <label class="form-label" for="req-hospital">Hospital Name & Ward/Room *</label>
+                  <input type="text" class="form-control" id="req-hospital" placeholder="e.g. AIIMS New Delhi, ICU Ward 4" required>
+                </div>
+
+                <!-- State -->
+                <div class="form-group">
+                  <label class="form-label" for="req-state">State *</label>
+                  <select class="form-control" id="req-state" required>
+                    <option value="">Select State</option>
+                  </select>
+                </div>
+
+                <!-- City -->
+                <div class="form-group">
+                  <label class="form-label" for="req-city">Hospital City *</label>
+                  <select class="form-control" id="req-city" required>
+                    <option value="">Select City</option>
+                  </select>
+                </div>
+
+                <!-- PIN Code -->
+                <div class="form-group">
+                  <label class="form-label" for="req-pincode">Hospital Postal PIN Code</label>
+                  <input type="text" class="form-control" id="req-pincode" maxlength="6" placeholder="e.g. 110029">
+                </div>
+
+                <!-- Contact Mobile -->
+                <div class="form-group">
+                  <label class="form-label" for="req-phone">Attendant Contact Mobile *</label>
+                  <input type="tel" class="form-control" id="req-phone" maxlength="10" placeholder="e.g. 9810112233" required>
+                </div>
+
+                <!-- Email -->
+                <div class="form-group">
+                  <label class="form-label" for="req-email">Attendant Email Address</label>
+                  <input type="email" class="form-control" id="req-email" placeholder="e.g. sunil.k@example.com">
+                </div>
+
+                <!-- Additional Notes -->
+                <div class="form-group form-full">
+                  <label class="form-label" for="req-notes">Clinical Notes / Case Details <span class="optional">Optional</span></label>
+                  <textarea class="form-control" id="req-notes" rows="3" placeholder="Specify any particular requirement (e.g. pRBCs, fresh platelets, replacement donor required, attending physician name)..."></textarea>
+                </div>
+
+                <!-- Consent -->
+                <div class="form-full consent-box">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="req-consent" required checked>
+                    <span>
+                      <strong>Consent to Submit & Store Blood Request *:</strong> I confirm that this request is genuine and give permission to broadcast these patient details to compatible voluntary donors on LifeLink.
+                    </span>
+                  </label>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="form-full" style="margin-top: 1rem;">
+                  <button type="submit" class="btn btn-emergency btn-lg" style="width: 100%;">
+                    <i class="fa-solid fa-bullhorn"></i> Submit Urgent Blood Request
+                  </button>
+                </div>
+
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#view-request-blood -->
+
+
+    <!-- =============================================================== -->
+    <!-- VIEW 5: TRACK BLOOD REQUEST -->
+    <!-- =============================================================== -->
+    <div id="view-track-request" class="page-view" style="display: none;">
+      <section class="section-wrapper">
+        <div class="container" style="max-width: 680px;">
+          <div class="section-header">
+            <span class="section-badge"><i class="fa-solid fa-location-crosshairs"></i> Live Status</span>
+            <h2 class="section-title">Track a Blood Request</h2>
+            <p class="section-desc">Enter your unique Request Tracking ID to check status, assigned donors, or clinical coordination updates.</p>
+          </div>
+
+          <div class="form-card" style="padding: 2.25rem;">
+            <div style="display: flex; gap: 0.75rem; margin-bottom: 1.5rem;">
+              <input type="text" class="form-control" id="track-request-input" placeholder="e.g. LL-REQ-7101" style="font-weight: 700; font-size: 1.05rem;">
+              <button class="btn btn-primary" onclick="window.LifeLinkApp.trackRequestById()">
+                <i class="fa-solid fa-search"></i> Track
+              </button>
+            </div>
+
+            <div id="track-request-results">
+              <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+                <i class="fa-regular fa-clipboard" style="font-size: 2.5rem; margin-bottom: 0.5rem; color: #D8B7BF;"></i>
+                <p style="margin: 0;">Enter your tracking reference number above to view real-time status.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#view-track-request -->
+
+
+    <!-- =============================================================== -->
+    <!-- VIEW 6: ADMIN DASHBOARD (PROTECTED) -->
+    <!-- =============================================================== -->
+    <div id="view-admin-dashboard" class="page-view" style="display: none;">
+      <section class="section-wrapper">
+        <div class="container">
+          
+          <div class="dashboard-header-card">
+            <div>
+              <span class="section-badge" style="background: rgba(255,255,255,0.15); color: #FFF; border-color: rgba(255,255,255,0.25);">
+                <i class="fa-solid fa-shield-halved"></i> Verified Administrative Portal
+              </span>
+              <h2 style="color: #FFF; margin: 0.25rem 0 0.5rem 0; font-size: 1.85rem;">LifeLink System Operations</h2>
+              <p style="color: #E2D3D7; margin: 0; font-size: 0.95rem;">
+                Role-based access control enabled. Real-time oversight of donors, requests, and analytics.
+              </p>
+            </div>
+            <div>
+              <button class="btn btn-secondary btn-sm" onclick="window.LifeLinkApp.resetDemoDatabase()">
+                <i class="fa-solid fa-rotate-left"></i> Reset Demo Database
+              </button>
+            </div>
+          </div>
+
+          <!-- Overview Metric Cards -->
+          <div class="dash-metrics-grid" style="margin: 2rem 0; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+            <div class="dash-metric-card">
+              <span class="meta-label">Total Donors</span>
+              <span class="metric-num" id="admin-metric-total-donors">0</span>
+            </div>
+            <div class="dash-metric-card">
+              <span class="meta-label">Active / Available</span>
+              <span class="metric-num" id="admin-metric-active-donors" style="color: var(--success);">0</span>
+            </div>
+            <div class="dash-metric-card">
+              <span class="meta-label">Total Requests</span>
+              <span class="metric-num" id="admin-metric-total-requests">0</span>
+            </div>
+            <div class="dash-metric-card">
+              <span class="meta-label">Pending Requests</span>
+              <span class="metric-num" id="admin-metric-pending-requests" style="color: var(--warning);">0</span>
+            </div>
+            <div class="dash-metric-card">
+              <span class="meta-label">Fulfilled</span>
+              <span class="metric-num" id="admin-metric-fulfilled-requests" style="color: var(--wine-primary);">0</span>
+            </div>
+            <div class="dash-metric-card">
+              <span class="meta-label">Cities Covered</span>
+              <span class="metric-num" id="admin-metric-cities">0</span>
+            </div>
+          </div>
+
+          <!-- Analytics Charts Grid -->
+          <div class="charts-grid" style="margin-bottom: 2.5rem;">
+            <div class="chart-card">
+              <div class="chart-header">
+                <h3 style="font-size: 1.15rem; color: var(--burgundy-deep); margin: 0;">Donors by Blood Group</h3>
+                <span class="meta-label">All Registered</span>
+              </div>
+              <canvas id="chart-donors-blood-group" height="220"></canvas>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-header">
+                <h3 style="font-size: 1.15rem; color: var(--burgundy-deep); margin: 0;">Blood Requests by Status</h3>
+                <span class="meta-label">Live Distribution</span>
+              </div>
+              <canvas id="chart-requests-status" height="220"></canvas>
+            </div>
+
+            <div class="chart-card full-width">
+              <div class="chart-header">
+                <h3 style="font-size: 1.15rem; color: var(--burgundy-deep); margin: 0;">Top Cities by Donor Volume</h3>
+                <span class="meta-label">Geographic Distribution</span>
+              </div>
+              <canvas id="chart-cities-spread" height="130"></canvas>
+            </div>
+          </div>
+
+          <!-- TAB A: DONOR MANAGEMENT TABLE -->
+          <div class="data-table-card" style="margin-bottom: 2.5rem;">
+            <div class="table-toolbar">
+              <h3 style="font-size: 1.25rem; color: var(--burgundy-deep); margin: 0;">Donor Records Management</h3>
+              <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                <div class="search-input-group">
+                  <i class="fa-solid fa-search"></i>
+                  <input type="text" class="form-control" id="admin-donor-search" placeholder="Search by name, city, ID..." oninput="window.LifeLinkApp.renderAdminDonorsTable()">
+                </div>
+                <select class="form-control" id="admin-donor-bg-filter" style="width: 140px;" onchange="window.LifeLinkApp.renderAdminDonorsTable()">
+                  <option value="ALL">All Groups</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Donor ID</th>
+                    <th>Name & Demographics</th>
+                    <th>Blood</th>
+                    <th>Location</th>
+                    <th>Admin Phone</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-donors-table-body">
+                  <!-- Populated by LifeLinkApp.renderAdminDonorsTable -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TAB B: BLOOD REQUESTS MANAGEMENT TABLE -->
+          <div class="data-table-card">
+            <div class="table-toolbar">
+              <h3 style="font-size: 1.25rem; color: var(--burgundy-deep); margin: 0;">Active Blood Requests Queue</h3>
+              <span class="meta-label">Update statuses in real time</span>
+            </div>
+
+            <div class="table-responsive">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Request ID</th>
+                    <th>Patient</th>
+                    <th>Group / Units</th>
+                    <th>Hospital & City</th>
+                    <th>Urgency</th>
+                    <th>Status Action</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-requests-table-body">
+                  <!-- Populated by LifeLinkApp.renderAdminRequestsTable -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div><!-- /#view-admin-dashboard -->
+
+
+    <!-- =============================================================== -->
+    <!-- VIEW 7: DONOR DASHBOARD (PERSONAL PORTAL) -->
+    <!-- =============================================================== -->
+    <div id="view-donor-dashboard" class="page-view" style="display: none;">
+      <section class="section-wrapper">
+        <div class="container">
+          
+          <div class="dashboard-layout">
+            
+            <!-- Sidebar Profile Card -->
+            <div class="dashboard-sidebar">
+              <div class="sidebar-profile">
+                <div class="profile-avatar-circle" id="donor-dash-bg">O+</div>
+                <h3 class="profile-title" id="donor-dash-greeting">Welcome!</h3>
+                <span class="profile-role-tag">Registered Voluntary Donor</span>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;" id="donor-dash-id">LL-DNR-1001</div>
+              </div>
+
+              <!-- Live Availability Switch -->
+              <div style="background: var(--bg-light); padding: 1.15rem; border-radius: var(--radius-md); margin-bottom: 1.5rem; text-align: center;">
+                <label class="switch" style="margin-bottom: 0.5rem;">
+                  <input type="checkbox" id="donor-avail-switch">
+                  <span class="slider"></span>
+                </label>
+                <div style="font-size: 0.85rem; font-weight: 700;" id="donor-avail-label">Active & Discoverable</div>
+                <div style="font-size: 0.725rem; color: var(--text-muted); margin-top: 0.2rem;">
+                  Toggle to pause requests when traveling or resting
+                </div>
+              </div>
+
+              <div style="font-size: 0.825rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.65rem;">
+                <div><strong>Location:</strong> <span id="donor-dash-city">Mumbai, Maharashtra</span></div>
+                <div><strong>Masked Phone:</strong> <span id="donor-dash-phone">••••••</span></div>
+                <div><strong>Email:</strong> <span id="donor-dash-email">donor@example.com</span></div>
+                <div><strong>Contributions:</strong> <span id="donor-dash-total" style="color: var(--wine-primary); font-weight: 700;">0 Donations</span></div>
+              </div>
+
+              <div style="margin-top: 2rem; display: flex; flex-direction: column; gap: 0.65rem;">
+                <button class="btn btn-secondary btn-sm" onclick="window.LifeLinkApp.openEditProfileModal()">
+                  <i class="fa-solid fa-user-pen"></i> Edit My Profile
+                </button>
+                <button class="btn btn-secondary btn-sm" onclick="window.LifeLinkApp.donorLogNewDonation()">
+                  <i class="fa-solid fa-plus-circle"></i> Log a New Donation
+                </button>
+                <button class="btn btn-outline btn-sm" onclick="window.LifeLinkApp.donorExportData()">
+                  <i class="fa-solid fa-download"></i> Export My Data (JSON)
+                </button>
+                <button class="btn btn-sm" style="color: var(--emergency); background: transparent; border: 1px solid var(--emergency);" onclick="window.LifeLinkApp.donorDeleteAccount()">
+                  <i class="fa-solid fa-trash"></i> Delete Account (GDPR)
+                </button>
+              </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="dashboard-main">
+              
+              <!-- Medical Cooldown Progress Card -->
+              <div class="chart-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                  <h3 style="font-size: 1.2rem; color: var(--burgundy-deep); margin: 0;">
+                    <i class="fa-solid fa-heart-pulse" style="color: var(--wine-primary);"></i> Medical Donation Cooldown Interval
+                  </h3>
+                  <span class="meta-label">90-Day NBTC Rule</span>
+                </div>
+                
+                <div style="background: #E5E7EB; height: 14px; border-radius: var(--radius-full); overflow: hidden; margin-bottom: 0.75rem;">
+                  <div id="cooldown-progress-bar" style="width: 100%; height: 100%; background: var(--success); transition: width 0.4s ease;"></div>
+                </div>
+                <p id="cooldown-status-text" style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">
+                  Calculating donation eligibility...
+                </p>
+              </div>
+
+              <!-- Incoming Contact Requests Inbox -->
+              <div class="data-table-card">
+                <div class="table-toolbar">
+                  <div>
+                    <h3 style="font-size: 1.2rem; color: var(--burgundy-deep); margin: 0;">
+                      <i class="fa-solid fa-inbox" style="color: var(--wine-primary);"></i> Incoming Patient Appeals
+                    </h3>
+                    <p style="font-size: 0.825rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
+                      These patients have requested blood matching your blood group through our privacy-safe relay.
+                    </p>
+                  </div>
+                </div>
+
+                <div id="donor-inbox-list">
+                  <!-- Populated by LifeLinkApp.renderDonorInquiries -->
+                </div>
+              </div>
+
+              <!-- Hospital Emergency Requests Matching Donor's Blood Group -->
+              <div class="data-table-card" style="margin-top: 1.75rem;">
+                <div class="table-toolbar">
+                  <div>
+                    <h3 style="font-size: 1.2rem; color: var(--burgundy-deep); margin: 0;">
+                      <i class="fa-solid fa-hospital" style="color: var(--wine-primary);"></i> Hospital Emergency Appeals (Matching Your Blood Group)
+                    </h3>
+                    <p style="font-size: 0.825rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
+                      Active hospital requisitions looking for compatible voluntary donors.
+                    </p>
+                  </div>
+                </div>
+
+                <div id="donor-hospital-appeals-list">
+                  <!-- Populated by LifeLinkApp.renderDonorMatchingHospitalAppeals -->
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+    </div><!-- /#view-donor-dashboard -->
+
+
+    <!-- =============================================================== -->
+    <!-- VIEW 8: ABOUT US & ACADEMIC CAPSTONE DETAILS -->
+    <!-- =============================================================== -->
+    <div id="view-about" class="page-view" style="display: none;">
+      <section class="section-wrapper">
+        <div class="container" style="max-width: 900px;">
+          <div class="section-header">
+            <span class="section-badge"><i class="fa-solid fa-graduation-cap"></i> Academic Capstone Project</span>
+            <h2 class="section-title">About the LifeLink Initiative</h2>
+            <p class="section-desc">A community-driven campaign encouraging people to register as voluntary blood donors and spread awareness about blood donation.</p>
+          </div>
+
+          <div style="background: #FFF; border: 1px solid var(--blush-border); border-radius: var(--radius-xl); padding: 2.5rem; box-shadow: var(--shadow-card); margin-bottom: 2.5rem;">
+            <h3 style="font-size: 1.35rem; color: var(--burgundy-deep); margin-bottom: 1rem;">
+              <i class="fa-solid fa-bullseye" style="color: var(--wine-primary);"></i> Project Mission & Objectives
+            </h3>
+            <p style="color: var(--text-secondary); line-height: 1.7; margin-bottom: 1.25rem;">
+              In emergencies across India, critical delays occur because families must frantically call contacts or broadcast unverified phone numbers across social media. <strong>LifeLink</strong> solves this by creating a centralized, privacy-conscious digital bridge connecting voluntary donors with verified blood appeals.
+            </p>
+            <p style="color: var(--text-secondary); line-height: 1.7;">
+              Unlike ad-hoc WhatsApp forwards, LifeLink respects medical donation cooldowns (90 days interval), enforces strict privacy by never broadcasting raw telephone numbers to public scrapers, and incorporates an interactive red blood cell compatibility engine based on standard clinical immunology.
+            </p>
+          </div>
+
+          <div class="awareness-grid" style="margin-bottom: 2.5rem;">
+            <div class="criteria-card">
+              <h4 style="font-size: 1.15rem; color: var(--burgundy-deep); margin-bottom: 0.75rem;">
+                <i class="fa-solid fa-code" style="color: var(--wine-primary);"></i> Technical Architecture
+              </h4>
+              <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.875rem; color: var(--text-secondary);">
+                <li><strong>Front-End Architecture:</strong> Semantic HTML5, CSS3 Custom Properties, Responsive Grid & Flexbox.</li>
+                <li><strong>Visual Tokens:</strong> Wine & Burgundy theme (#64152F, #3D0B1D, #A63A58, #F8EDEF).</li>
+                <li><strong>State & Storage:</strong> Modular DB engine with persistent local storage & Firebase Cloud Firestore synchronization.</li>
+                <li><strong>Geographic Engine:</strong> Dual-layer mapping with Leaflet OpenStreetMap and Google Maps API support.</li>
+                <li><strong>Data Visualization:</strong> Interactive Chart.js analytics for administrative insights.</li>
+              </ul>
+            </div>
+
+            <div class="criteria-card">
+              <h4 style="font-size: 1.15rem; color: var(--burgundy-deep); margin-bottom: 0.75rem;">
+                <i class="fa-solid fa-shield-halved" style="color: var(--success);"></i> Ethical & Privacy Safeguards
+              </h4>
+              <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.875rem; color: var(--text-secondary);">
+                <li><strong>Masked Relay:</strong> Donors' phone numbers and residential addresses are never exposed publicly.</li>
+                <li><strong>Granular Consent:</strong> Separate checkboxes for data storage and search discovery.</li>
+                <li><strong>GDPR Compliance:</strong> "Right to be Forgotten" account deletion and JSON data export.</li>
+                <li><strong>Medical Disclaimers:</strong> Clear warnings that cross-matching belongs strictly to licensed blood banks.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div style="text-align: center;">
+            <button class="btn btn-secondary" onclick="window.LifeLinkApp.openModal('viva-guide-modal')">
+              <i class="fa-solid fa-book-open"></i> Open Guide
+            </button>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#view-about -->
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- FOOTER -->
+  <!-- ========================================== -->
+  <footer class="footer-main">
+    <div class="container">
+      <div class="footer-grid">
+        
+        <!-- Col 1: Brand & Disclaimer -->
+        <div>
+          <div class="brand-logo-link" style="margin-bottom: 1rem;">
+            <img src="assets/icons/logo.svg" alt="LifeLink Logo" style="width: 36px; height: 36px;">
+            <span class="brand-name" style="color: #FFF;">LifeLink</span>
+          </div>
+          <p class="footer-brand-desc">
+            An advanced digital blood donation management platform. Connecting volunteer donors with patients across India while upholding rigorous privacy safeguards.
+          </p>
+          <div class="footer-academic-badge">
+            <div class="academic-badge-tag"><i class="fa-solid fa-graduation-cap"></i> Academic Prototype</div>
+            <p class="academic-badge-text">
+              Demonstration prototype for academic evaluation. Not an authorized blood transfusion service or clinical blood bank.
+            </p>
+          </div>
+        </div>
+
+        <!-- Col 2: Quick Links -->
+        <div>
+          <h4 class="footer-col-title">Navigation</h4>
+          <ul class="footer-links">
+            <li><a href="#home">Home</a></li>
+            <li><a href="#find-donors">Find Donors</a></li>
+            <li><a href="#register">Become a Donor</a></li>
+            <li><a href="#request-blood">Request Blood</a></li>
+            <li><a href="#track-request">Track Request</a></li>
+            <li><a href="#about">About Project</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 3: Clinical & Legal -->
+        <div>
+          <h4 class="footer-col-title">Guidelines & Policy</h4>
+          <ul class="footer-links">
+            <li><a href="javascript:void(0)" onclick="window.LifeLinkApp.openModal('privacy-modal')">Privacy Policy</a></li>
+            <li><a href="javascript:void(0)" onclick="window.LifeLinkApp.openModal('terms-modal')">Terms of Service</a></li>
+            <li><a href="#home">Compatibility Chart</a></li>
+            <li><a href="javascript:void(0)" onclick="window.LifeLinkApp.resetDemoDatabase()">Reset Demo Data</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 4: Emergency Contacts Placeholder -->
+        <div>
+          <h4 class="footer-col-title">Emergency Helpline</h4>
+          <p style="font-size: 0.85rem; color: #D3C3C7; margin-bottom: 1rem;">
+            For immediate life-threatening assistance:
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem;">
+            <div><i class="fa-solid fa-phone" style="color: #FFAEBF;"></i> <strong>108 / 102:</strong> National Emergency Medical Services</div>
+            <div><i class="fa-solid fa-hospital" style="color: #FFAEBF;"></i> <strong>1910:</strong> National Blood Bank Information Helpline</div>
+            <div><i class="fa-solid fa-envelope" style="color: #FFAEBF;"></i> <strong>support@lifelink-prototype.org</strong></div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="footer-bottom">
+        <div>
+          &copy; 2026 LifeLink &bull; Created by Parneet. &bull; All Rights Reserved.
+        </div>
+        <div>
+          Designed with <i class="fa-solid fa-heart" style="color: var(--rose-accent);"></i> for voluntary life-saving healthcare.
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================== -->
+  <!-- MODAL: LOGIN / AUTHENTICATION -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="login-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-arrow-right-to-bracket" style="color: var(--wine-primary);"></i> Sign In to LifeLink</h3>
+        <button class="modal-close-btn" onclick="window.LifeLinkApp.closeModal('login-modal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        
+        <!-- Viva Demo Quick Login Buttons -->
+        <div style="background: var(--blush-soft); border: 1px solid var(--blush-border); border-radius: var(--radius-md); padding: 1.15rem; margin-bottom: 1.5rem;">
+          <div style="font-size: 0.825rem; font-weight: 700; color: var(--wine-primary); margin-bottom: 0.6rem;">
+            <i class="fa-solid fa-graduation-cap"></i> 1-CLICK DEMO LOGIN:
+          </div>
+          <div style="display: flex; gap: 0.75rem;">
+            <button class="btn btn-sm btn-primary" onclick="window.LifeLinkAuth.quickDemoLogin('admin'); window.LifeLinkApp.closeModal('login-modal'); window.location.hash='#admin-dashboard';">
+              <i class="fa-solid fa-shield-halved"></i> Login as Admin
+            </button>
+            <button class="btn btn-sm btn-secondary" onclick="window.LifeLinkAuth.quickDemoLogin('donor'); window.LifeLinkApp.closeModal('login-modal'); window.location.hash='#donor-dashboard';">
+              <i class="fa-solid fa-user"></i> Login as Demo Donor
+            </button>
+          </div>
+        </div>
+
+        <form id="standard-login-form" onsubmit="event.preventDefault(); try { window.LifeLinkAuth.login(document.getElementById('login-email').value, document.getElementById('login-password').value); window.LifeLinkApp.closeModal('login-modal'); } catch(e) { window.LifeLinkApp.showToast('Login Failed', e.message, 'error'); }">
+          <div class="form-group" style="margin-bottom: 1.25rem;">
+            <label class="form-label" for="login-email">Email Address</label>
+            <input type="email" class="form-control" id="login-email" placeholder="e.g. admin@lifelink.org" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1.5rem;">
+            <label class="form-label" for="login-password">Password</label>
+            <input type="password" class="form-control" id="login-password" placeholder="••••••••" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In
+          </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 1.25rem; font-size: 0.85rem; color: var(--text-secondary);">
+          Don't have an account yet? <a href="#register" onclick="window.LifeLinkApp.closeModal('login-modal')">Register as a Donor</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: SAFE CONTACT RELAY -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="contact-relay-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-shield-halved" style="color: var(--success);"></i> Protected Contact Relay</h3>
+        <button class="modal-close-btn" onclick="window.LifeLinkApp.closeModal('contact-relay-modal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="contact-target-summary"></div>
+
+        <form id="contact-relay-form" onsubmit="window.LifeLinkApp.submitContactRequest(event)">
+          <input type="hidden" id="contact-donor-id">
+          <input type="hidden" id="contact-donor-name">
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="contact-req-name">Your Full Name *</label>
+              <input type="text" class="form-control" id="contact-req-name" placeholder="e.g. Rahul Sharma" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="contact-patient-name">Patient Name *</label>
+              <input type="text" class="form-control" id="contact-patient-name" placeholder="e.g. Aarav Sharma" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="contact-hospital-name">Hospital Name *</label>
+              <input type="text" class="form-control" id="contact-hospital-name" placeholder="e.g. Lilavati Hospital" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="contact-phone">Your Contact Mobile *</label>
+              <input type="tel" class="form-control" id="contact-phone" maxlength="10" placeholder="e.g. 9820123456" required>
+            </div>
+
+            <div class="form-group form-full">
+              <label class="form-label" for="contact-urgency">Urgency</label>
+              <select class="form-control" id="contact-urgency">
+                <option value="Emergency">Critical Emergency</option>
+                <option value="Urgent" selected>Urgent (Within 12h)</option>
+                <option value="Routine">Routine / Scheduled</option>
+              </select>
+            </div>
+
+            <div class="form-group form-full">
+              <label class="form-label" for="contact-notes">Message for Donor</label>
+              <textarea class="form-control" id="contact-notes" rows="2" placeholder="Briefly describe patient requirement and hospital ward..."></textarea>
+            </div>
+          </div>
+
+          <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+            <button type="button" class="btn btn-secondary" onclick="window.LifeLinkApp.closeModal('contact-relay-modal')">Cancel</button>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Dispatch Emergency Appeal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: REGISTRATION SUCCESS -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="reg-success-modal">
+    <div class="modal-box" style="text-align: center;">
+      <div class="modal-body" style="padding: 2.75rem 2rem;">
+        <div style="width: 76px; height: 76px; border-radius: 50%; background: var(--success-bg); color: var(--success); font-size: 2.5rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem auto;">
+          <i class="fa-solid fa-check"></i>
+        </div>
+        <h3 style="font-size: 1.6rem; color: var(--burgundy-deep); margin-bottom: 0.5rem;">Donor Registration Successful!</h3>
+        <p style="color: var(--text-secondary); max-width: 440px; margin: 0 auto 1.5rem auto;">
+          Thank you, <strong id="registered-donor-name-display">Donor</strong>! Your voluntary profile has been safely saved.
+        </p>
+
+        <div style="background: var(--bg-light); border: 1px solid var(--blush-border); border-radius: var(--radius-md); padding: 1.25rem; max-width: 380px; margin: 0 auto 1.75rem auto;">
+          <div class="meta-label">YOUR UNIQUE DONOR ID</div>
+          <div style="font-size: 1.5rem; font-weight: 800; color: var(--wine-primary); letter-spacing: 0.05em;" id="registered-donor-id-display">LL-DNR-0000</div>
+          <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.35rem;">Blood Group: <strong id="registered-donor-bg-display">O+</strong></div>
+        </div>
+
+        <div style="display: flex; justify-content: center; gap: 0.75rem;">
+          <button class="btn btn-primary" onclick="window.LifeLinkApp.closeModal('reg-success-modal'); window.location.hash='#donor-dashboard';">
+            <i class="fa-solid fa-gauge-high"></i> Go to My Donor Dashboard
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: BLOOD REQUEST SUCCESS -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="request-success-modal">
+    <div class="modal-box" style="text-align: center;">
+      <div class="modal-body" style="padding: 2.75rem 2rem;">
+        <div style="width: 76px; height: 76px; border-radius: 50%; background: var(--blush-soft); color: var(--wine-primary); font-size: 2.5rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem auto;">
+          <i class="fa-solid fa-bullhorn"></i>
+        </div>
+        <h3 style="font-size: 1.6rem; color: var(--burgundy-deep); margin-bottom: 0.5rem;">Blood Appeal Dispatched!</h3>
+        <p style="color: var(--text-secondary); max-width: 440px; margin: 0 auto 1.5rem auto;">
+          Your blood request has been assigned a tracking reference and broadcast to verified donors.
+        </p>
+
+        <div style="background: var(--bg-light); border: 1px solid var(--blush-border); border-radius: var(--radius-md); padding: 1.25rem; max-width: 380px; margin: 0 auto 1.75rem auto;">
+          <div class="meta-label">REQUEST TRACKING REFERENCE</div>
+          <div style="font-size: 1.5rem; font-weight: 800; color: var(--wine-primary); letter-spacing: 0.05em;" id="confirmed-request-id-display">LL-REQ-000000</div>
+          <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.35rem;" id="confirmed-bg-display">Group & Units</div>
+          <div style="font-size: 0.8rem; color: var(--text-muted);" id="confirmed-hospital-display">Hospital Name</div>
+        </div>
+
+        <div style="display: flex; justify-content: center; gap: 0.75rem;">
+          <button class="btn btn-primary" onclick="window.LifeLinkApp.closeModal('request-success-modal'); window.location.hash='#find-donors';">
+            <i class="fa-solid fa-users"></i> Search Compatible Donors Now
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: PRIVACY POLICY -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="privacy-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-shield-halved" style="color: var(--wine-primary);"></i> Privacy Policy & Data Safeguards</h3>
+        <button class="modal-close-btn" onclick="window.LifeLinkApp.closeModal('privacy-modal')">&times;</button>
+      </div>
+      <div class="modal-body" style="font-size: 0.9rem; line-height: 1.65; color: var(--text-secondary);">
+        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">1. Data Collection & Minimization</h4>
+        <p style="margin-bottom: 1rem;">LifeLink collects only the minimal parameters necessary to facilitate voluntary blood donation matches: full name, age, blood type, general locality/city, and telephone contact. Exact residential street coordinates are never collected or stored.</p>
+        
+        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">2. Masked Public Presentation</h4>
+        <p style="margin-bottom: 1rem;">Telephone numbers and email addresses are never rendered publicly on the website. Requesters initiate requests through a protected relay system, protecting volunteer donors from unsolicited marketing or harassment.</p>
+
+        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">3. Right to be Forgotten (GDPR Compliance)</h4>
+        <p style="margin-bottom: 1rem;">Registered donors maintain absolute ownership of their records. You can toggle your profile availability offline at any time, export your full record as JSON, or permanently delete your account and personal history with one click from the donor portal.</p>
+
+        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">4. Academic Disclaimer</h4>
+        <p>This website is an academic technology capstone for BTech CSE326. While operational as a functional prototype, it is not an authorized medical body.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="window.LifeLinkApp.closeModal('privacy-modal')">I Understand</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: TERMS OF SERVICE -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="terms-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-file-contract" style="color: var(--wine-primary);"></i> Terms of Service</h3>
+        <button class="modal-close-btn" onclick="window.LifeLinkApp.closeModal('terms-modal')">&times;</button>
+      </div>
+      <div class="modal-body" style="font-size: 0.9rem; line-height: 1.65; color: var(--text-secondary);">
+        <p style="margin-bottom: 1rem;">By utilizing the LifeLink platform, voluntary donors, requesters, and healthcare workers agree to the following conditions:</p>
+        <ul style="padding-left: 1.25rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+          <li>All blood donation activities must be entirely voluntary and unpaid in strict accordance with the National Blood Transfusion Council (NBTC) regulations. Commercial exchange or sale of human blood is strictly prohibited.</li>
+          <li>Final determination of medical fitness, crossmatching, and suitability for donation rests exclusively with licensed clinical medical officers and blood transfusion bank laboratories.</li>
+          <li>Users agree not to submit fraudulent, fictitious, or malicious blood appeals.</li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="window.LifeLinkApp.closeModal('terms-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: CSE326 VIVA & ARCHITECTURE GUIDE -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="viva-guide-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-graduation-cap" style="color: var(--wine-primary);"></i>Guide</h3>
+        <button class="modal-close-btn" onclick="window.LifeLinkApp.closeModal('viva-guide-modal')">&times;</button>
+      </div>
+      <div class="modal-body" style="font-size: 0.88rem; line-height: 1.6; color: var(--text-secondary);">
+        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.25rem;">Key Talking Points for Viva Examiners:</h4>
+        <ol style="padding-left: 1.25rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+          <li><strong>Architecture:</strong> Single Page Application (SPA) architecture with clean hash-based routing (`#home`, `#find-donors`, `#admin-dashboard`, etc.) and modular ES6 object-oriented modules (`LifeLinkApp`, `LifeLinkDB`, `LifeLinkAuth`, `BloodCompatibility`, `LifeLinkMap`).</li>
+          <li><strong>Role-Based Access Control (RBAC):</strong> Admin, Registered Donor, and Guest. The admin routes and actions are protected against unauthorized tampering.</li>
+          <li><strong>Privacy Safeguards:</strong> Demonstration of Data Protection by Design. Public queries only show masked initials and approximate city coordinates. No scraper can extract donor mobile numbers.</li>
+          <li><strong>Storage Dual Layer:</strong> Structured `LifeLinkDB` local persistence engine pre-seeded with realistic Indian demographic data, plus Cloud Firestore sync hooks.</li>
+          <li><strong>Compatibility Matrix:</strong> Algorithmic red blood cell matching that factors in ABO and Rh antigens, enabling the "Include Compatible Donors" search filter.</li>
+        </ol>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="window.LifeLinkApp.closeModal('viva-guide-modal')">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: EDIT DONOR PROFILE -->
+  <!-- ========================================== -->
+  <div class="modal-overlay" id="edit-profile-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title"><i class="fa-solid fa-user-pen" style="color: var(--wine-primary);"></i> Edit Donor Profile</h3>
+        <button class="modal-close-btn" onclick="window.LifeLinkApp.closeModal('edit-profile-modal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="edit-profile-form" onsubmit="window.LifeLinkApp.saveDonorProfile(event)">
+          <div class="form-grid">
+            <div class="form-group form-full">
+              <label class="form-label" for="edit-prof-name">Full Name</label>
+              <input type="text" class="form-control" id="edit-prof-name" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-prof-age">Age</label>
+              <input type="number" class="form-control" id="edit-prof-age" min="18" max="65" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-prof-phone">Mobile Number</label>
+              <input type="tel" class="form-control" id="edit-prof-phone" maxlength="10" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-prof-state">State</label>
+              <select class="form-control" id="edit-prof-state" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-prof-city">City</label>
+              <select class="form-control" id="edit-prof-city" required></select>
+            </div>
+            <div class="form-group form-full">
+              <label class="form-label" for="edit-prof-pincode">Postal PIN Code</label>
+              <input type="text" class="form-control" id="edit-prof-pincode" maxlength="6" required>
+            </div>
+            <div class="form-group form-full">
+              <label class="checkbox-label">
+                <input type="checkbox" id="edit-prof-consent-public">
+                <span>Display my masked profile in public city search results</span>
+              </label>
+            </div>
+          </div>
+          <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+            <button type="button" class="btn btn-secondary" onclick="window.LifeLinkApp.closeModal('edit-profile-modal')">Cancel</button>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Profile Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <!-- ========================================== -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- ========================================== -->
+  <!-- JAVASCRIPT DEPENDENCIES & APPLICATION LOGIC -->
+  <!-- ========================================== -->
+  <!-- Leaflet Map JS CDN -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- Chart.js CDN for Admin Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- LifeLink Modular Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/compatibility.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for Role-Based Access Control (RBAC)
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && 
+        exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // 1. Users collection: Auth accounts
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isSignedIn();
+      allow update, delete: if isOwner(userId) || isAdmin();
+    }
+
+    // 2. Donors collection
+    match /donors/{donorId} {
+      // Public can query only active donors who have explicitly consented
+      allow read: if resource.data.consentPublicSearch == true && resource.data.status == 'Available'
+                  || isAdmin() 
+                  || (isSignedIn() && request.auth.uid == resource.data.userId);
+      
+      // Registered users can create their own donor record
+      allow create: if request.resource.data.consentStore == true
+                    && request.resource.data.age >= 18 
+                    && request.resource.data.age <= 65;
+
+      // Only the donor themselves or an admin can update or delete
+      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.userId);
+    }
+
+    // 3. Blood Requests collection
+    match /bloodRequests/{requestId} {
+      allow read: if true; // Publicly readable for emergency tracking
+      allow create: if request.resource.data.unitsRequired > 0 
+                    && request.resource.data.hospitalName.size() > 0;
+      allow update, delete: if isAdmin();
+    }
+
+    // 4. Contact Requests collection (Relay)
+    match /contactRequests/{contactId} {
+      // Requesters can create relay alerts
+      allow create: if request.resource.data.requesterContact.size() >= 10;
+      // Only the target donor or an admin can view and respond
+      allow read, update: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.donorUserId);
+      allow delete: if isAdmin();
+    }
+
+    // 5. Admin Users collection (Privileged)
+    match /adminUsers/{adminId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

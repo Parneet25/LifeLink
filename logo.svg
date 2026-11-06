@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <defs>
+    <linearGradient id="wineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A63A58" />
+      <stop offset="50%" stop-color="#64152F" />
+      <stop offset="100%" stop-color="#3D0B1D" />
+    </linearGradient>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#64152F" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <!-- Background soft circle -->
+  <circle cx="24" cy="24" r="22" fill="#F8EDEF" stroke="#E8D1D7" stroke-width="1.5"/>
+  <!-- Intertwined Heart and Blood Drop -->
+  <path d="M24 8 C24 8 13 19 13 27 C13 33.075 17.925 38 24 38 C30.075 38 35 33.075 35 27 C35 19 24 8 24 8 Z" 
+        fill="url(#wineGrad)" filter="url(#softGlow)"/>
+  <!-- White Link Cross / Connected Node -->
+  <path d="M24 18 L24 30 M18 24 L30 24" stroke="#FFFCFA" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="24" cy="24" r="2.5" fill="#A63A58" stroke="#FFFCFA" stroke-width="1.5"/>
+</svg>
