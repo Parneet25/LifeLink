@@ -2334,7 +2334,8 @@ input:checked + .slider:before {
           <div class="section-header">
             <span class="section-badge"><i class="fa-solid fa-hand-holding-heart"></i> Save Lives</span>
             <h2 class="section-title">Register as a Voluntary Blood Donor</h2>
-            <p class="section-desc">Join our trusted network of humanitarian volunteers. Your contact details remain confidential and are accessed exclusively through privacy-safe patient requests.</p>
+            <p class="section-desc">Join our trusted network of humanitarian volunteers. Your contact details remain confidential and are accessed exclusively through privacy-safe patient requests. Punjab donors can enter any city, village, or locality and their PIN code.</p>
+            <p class="section-desc">This GitHub Pages demo stores registrations only in your browser; they are not shared with other visitors. Do not rely on this demo for emergency donor matching.</p>
           </div>
 
           <div class="form-card">
@@ -2393,15 +2394,13 @@ input:checked + .slider:before {
                 <!-- City -->
                 <div class="form-group">
                   <label class="form-label" for="reg-city">City / Locality *</label>
-                  <select class="form-control" id="reg-city" required>
-                    <option value="">Select City</option>
-                  </select>
+                  <input type="text" class="form-control" id="reg-city" placeholder="e.g. Ludhiana, village, or locality" required>
                 </div>
 
                 <!-- PIN Code -->
                 <div class="form-group">
                   <label class="form-label" for="reg-pincode">Postal PIN Code * <span class="optional">6 Digits</span></label>
-                  <input type="text" class="form-control" id="reg-pincode" maxlength="6" placeholder="e.g. 110001" required>
+                  <input type="text" class="form-control" id="reg-pincode" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code" placeholder="e.g. 141001" required>
                 </div>
 
                 <!-- Mobile Number -->
@@ -3329,11 +3328,11 @@ input:checked + .slider:before {
             </div>
             <div class="form-group">
               <label class="form-label" for="edit-prof-city">City</label>
-              <select class="form-control" id="edit-prof-city" required></select>
+              <input type="text" class="form-control" id="edit-prof-city" required>
             </div>
             <div class="form-group form-full">
               <label class="form-label" for="edit-prof-pincode">Postal PIN Code</label>
-              <input type="text" class="form-control" id="edit-prof-pincode" maxlength="6" required>
+              <input type="text" class="form-control" id="edit-prof-pincode" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code" required>
             </div>
             <div class="form-group form-full">
               <label class="checkbox-label">
@@ -3452,10 +3451,38 @@ const LIFELINK_CONFIG = {
       { name: "Jaipur", lat: 26.9124, lng: 75.7873 },
       { name: "Jodhpur", lat: 26.2389, lng: 73.0243 }
     ],
-    "Punjab & Haryana": [
-      { name: "Chandigarh", lat: 30.7333, lng: 76.7794 },
+    "Punjab": [
       { name: "Ludhiana", lat: 30.9010, lng: 75.8573 },
-      { name: "Amritsar", lat: 31.6340, lng: 74.8723 }
+      { name: "Amritsar", lat: 31.6340, lng: 74.8723 },
+      { name: "Jalandhar", lat: 31.3260, lng: 75.5762 },
+      { name: "Patiala", lat: 30.3398, lng: 76.3869 },
+      { name: "Bathinda", lat: 30.2110, lng: 74.9455 },
+      { name: "Mohali", lat: 30.7046, lng: 76.7179 },
+      { name: "Hoshiarpur", lat: 31.5143, lng: 75.9115 },
+      { name: "Pathankot", lat: 32.2643, lng: 75.6421 },
+      { name: "Moga", lat: 30.8165, lng: 75.1717 },
+      { name: "Firozpur", lat: 30.9331, lng: 74.6225 },
+      { name: "Sangrur", lat: 30.2458, lng: 75.8421 },
+      { name: "Kapurthala", lat: 31.3800, lng: 75.3810 },
+      { name: "Gurdaspur", lat: 32.0414, lng: 75.4031 },
+      { name: "Faridkot", lat: 30.6760, lng: 74.7580 },
+      { name: "Barnala", lat: 30.3819, lng: 75.5468 },
+      { name: "Rupnagar", lat: 30.9661, lng: 76.5231 },
+      { name: "Fazilka", lat: 30.4020, lng: 74.0280 },
+      { name: "Tarn Taran", lat: 31.4519, lng: 74.9278 }
+    ],
+    "Haryana": [
+      { name: "Gurugram", lat: 28.4595, lng: 77.0266 },
+      { name: "Faridabad", lat: 28.4089, lng: 77.3178 },
+      { name: "Panipat", lat: 29.3909, lng: 76.9635 },
+      { name: "Ambala", lat: 30.3782, lng: 76.7767 },
+      { name: "Hisar", lat: 29.1492, lng: 75.7217 },
+      { name: "Karnal", lat: 29.6857, lng: 76.9905 },
+      { name: "Rohtak", lat: 28.8955, lng: 76.6066 },
+      { name: "Sonipat", lat: 28.9931, lng: 77.0151 }
+    ],
+    "Chandigarh": [
+      { name: "Chandigarh", lat: 30.7333, lng: 76.7794 },
     ],
     "Uttar Pradesh": [
       { name: "Lucknow", lat: 26.8467, lng: 80.9462 },
@@ -3553,6 +3580,16 @@ class LifeLinkDatabase {
     // Check if initial seeding is required
     if (!localStorage.getItem(this.storageKeys.DONORS)) {
       this.seedInitialData();
+    }
+    this.migrateLegacyPunjabRegion();
+  }
+
+  migrateLegacyPunjabRegion() {
+    const donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
+    const legacyDemoDonor = donors.find(donor => donor.id === "LL-DNR-1009");
+    if (legacyDemoDonor && legacyDemoDonor.state === "Punjab & Haryana" && legacyDemoDonor.city === "Chandigarh") {
+      legacyDemoDonor.state = "Chandigarh";
+      localStorage.setItem(this.storageKeys.DONORS, JSON.stringify(donors));
     }
   }
 
@@ -3711,7 +3748,7 @@ class LifeLinkDatabase {
         age: 34,
         gender: "Male",
         bloodGroup: "B+",
-        state: "Punjab & Haryana",
+        state: "Chandigarh",
         city: "Chandigarh",
         pinCode: "160017",
         contactNumber: "9814012345",
@@ -5340,8 +5377,8 @@ class LifeLinkApplication {
       this.showToast("Location Required", "Please provide both your state and city.", "error");
       return;
     }
-    if (!/^\d{6}$/.test(pinCode)) {
-      this.showToast("Invalid PIN Code", "Please enter a valid 6-digit Indian Postal PIN code.", "error");
+    if (!/^[1-9]\d{5}$/.test(pinCode)) {
+      this.showToast("Invalid PIN Code", "Please enter a 6-digit Indian Postal PIN code starting with a non-zero digit.", "error");
       return;
     }
     if (!/^[6-9]\d{9}$/.test(contactNumber)) {
@@ -6172,18 +6209,10 @@ class LifeLinkApplication {
     document.getElementById("edit-prof-consent-public").checked = !!donor.consentPublicSearch;
 
     const stateSelect = document.getElementById("edit-prof-state");
-    const citySelect = document.getElementById("edit-prof-city");
     const states = Object.keys(LIFELINK_CONFIG.GEO_DATA);
     
     stateSelect.innerHTML = `<option value="">Select State</option>` + states.map(s => `<option value="${s}" ${s === donor.state ? 'selected' : ''}>${s}</option>`).join('');
-
-    const populateCities = (st, selectedCity) => {
-      const cities = LIFELINK_CONFIG.GEO_DATA[st] || [];
-      citySelect.innerHTML = `<option value="">Select City</option>` + cities.map(c => `<option value="${c.name}" ${c.name === selectedCity ? 'selected' : ''}>${c.name}</option>`).join('');
-    };
-
-    populateCities(donor.state, donor.city);
-    stateSelect.onchange = () => populateCities(stateSelect.value, "");
+    document.getElementById("edit-prof-city").value = donor.city;
 
     this.openModal("edit-profile-modal");
   }
@@ -6197,12 +6226,16 @@ class LifeLinkApplication {
     const age = parseInt(document.getElementById("edit-prof-age").value, 10);
     const contactNumber = document.getElementById("edit-prof-phone").value.trim();
     const state = document.getElementById("edit-prof-state").value;
-    const city = document.getElementById("edit-prof-city").value;
+    const city = document.getElementById("edit-prof-city").value.trim();
     const pinCode = document.getElementById("edit-prof-pincode").value.trim();
     const consentPublic = document.getElementById("edit-prof-consent-public").checked;
 
     if (!/^[6-9]\d{9}$/.test(contactNumber)) {
       this.showToast("Invalid Mobile", "Please enter a valid 10-digit Indian mobile number.", "error");
+      return;
+    }
+    if (!/^[1-9]\d{5}$/.test(pinCode)) {
+      this.showToast("Invalid PIN Code", "Please enter a 6-digit Indian Postal PIN code starting with a non-zero digit.", "error");
       return;
     }
 
@@ -6230,15 +6263,10 @@ class LifeLinkApplication {
   setupStateAndCityDropdowns() {
     const states = Object.keys(LIFELINK_CONFIG.GEO_DATA);
     
-    // Donor Reg State & City
+    // Donor registration uses free text for city/locality so every postal area is supported.
     const regState = document.getElementById("reg-state");
-    const regCity = document.getElementById("reg-city");
-    if (regState && regCity) {
+    if (regState) {
       regState.innerHTML = `<option value="">Select State</option>` + states.map(s => `<option value="${s}">${s}</option>`).join('');
-      regState.addEventListener("change", () => {
-        const cities = LIFELINK_CONFIG.GEO_DATA[regState.value] || [];
-        regCity.innerHTML = `<option value="">Select City</option>` + cities.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
-      });
     }
 
     // Blood Request State & City

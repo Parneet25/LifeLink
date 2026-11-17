@@ -528,8 +528,8 @@ class LifeLinkApplication {
       this.showToast("Location Required", "Please provide both your state and city.", "error");
       return;
     }
-    if (!/^\d{6}$/.test(pinCode)) {
-      this.showToast("Invalid PIN Code", "Please enter a valid 6-digit Indian Postal PIN code.", "error");
+    if (!/^[1-9]\d{5}$/.test(pinCode)) {
+      this.showToast("Invalid PIN Code", "Please enter a 6-digit Indian Postal PIN code starting with a non-zero digit.", "error");
       return;
     }
     if (!/^[6-9]\d{9}$/.test(contactNumber)) {
@@ -1360,18 +1360,10 @@ class LifeLinkApplication {
     document.getElementById("edit-prof-consent-public").checked = !!donor.consentPublicSearch;
 
     const stateSelect = document.getElementById("edit-prof-state");
-    const citySelect = document.getElementById("edit-prof-city");
     const states = Object.keys(LIFELINK_CONFIG.GEO_DATA);
     
     stateSelect.innerHTML = `<option value="">Select State</option>` + states.map(s => `<option value="${s}" ${s === donor.state ? 'selected' : ''}>${s}</option>`).join('');
-
-    const populateCities = (st, selectedCity) => {
-      const cities = LIFELINK_CONFIG.GEO_DATA[st] || [];
-      citySelect.innerHTML = `<option value="">Select City</option>` + cities.map(c => `<option value="${c.name}" ${c.name === selectedCity ? 'selected' : ''}>${c.name}</option>`).join('');
-    };
-
-    populateCities(donor.state, donor.city);
-    stateSelect.onchange = () => populateCities(stateSelect.value, "");
+    document.getElementById("edit-prof-city").value = donor.city;
 
     this.openModal("edit-profile-modal");
   }
@@ -1385,12 +1377,16 @@ class LifeLinkApplication {
     const age = parseInt(document.getElementById("edit-prof-age").value, 10);
     const contactNumber = document.getElementById("edit-prof-phone").value.trim();
     const state = document.getElementById("edit-prof-state").value;
-    const city = document.getElementById("edit-prof-city").value;
+    const city = document.getElementById("edit-prof-city").value.trim();
     const pinCode = document.getElementById("edit-prof-pincode").value.trim();
     const consentPublic = document.getElementById("edit-prof-consent-public").checked;
 
     if (!/^[6-9]\d{9}$/.test(contactNumber)) {
       this.showToast("Invalid Mobile", "Please enter a valid 10-digit Indian mobile number.", "error");
+      return;
+    }
+    if (!/^[1-9]\d{5}$/.test(pinCode)) {
+      this.showToast("Invalid PIN Code", "Please enter a 6-digit Indian Postal PIN code starting with a non-zero digit.", "error");
       return;
     }
 
@@ -1418,15 +1414,10 @@ class LifeLinkApplication {
   setupStateAndCityDropdowns() {
     const states = Object.keys(LIFELINK_CONFIG.GEO_DATA);
     
-    // Donor Reg State & City
+    // Donor registration uses free text for city/locality so every postal area is supported.
     const regState = document.getElementById("reg-state");
-    const regCity = document.getElementById("reg-city");
-    if (regState && regCity) {
+    if (regState) {
       regState.innerHTML = `<option value="">Select State</option>` + states.map(s => `<option value="${s}">${s}</option>`).join('');
-      regState.addEventListener("change", () => {
-        const cities = LIFELINK_CONFIG.GEO_DATA[regState.value] || [];
-        regCity.innerHTML = `<option value="">Select City</option>` + cities.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
-      });
     }
 
     // Blood Request State & City

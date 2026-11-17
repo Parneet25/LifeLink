@@ -76,10 +76,38 @@ const LIFELINK_CONFIG = {
       { name: "Jaipur", lat: 26.9124, lng: 75.7873 },
       { name: "Jodhpur", lat: 26.2389, lng: 73.0243 }
     ],
-    "Punjab & Haryana": [
-      { name: "Chandigarh", lat: 30.7333, lng: 76.7794 },
+    "Punjab": [
       { name: "Ludhiana", lat: 30.9010, lng: 75.8573 },
-      { name: "Amritsar", lat: 31.6340, lng: 74.8723 }
+      { name: "Amritsar", lat: 31.6340, lng: 74.8723 },
+      { name: "Jalandhar", lat: 31.3260, lng: 75.5762 },
+      { name: "Patiala", lat: 30.3398, lng: 76.3869 },
+      { name: "Bathinda", lat: 30.2110, lng: 74.9455 },
+      { name: "Mohali", lat: 30.7046, lng: 76.7179 },
+      { name: "Hoshiarpur", lat: 31.5143, lng: 75.9115 },
+      { name: "Pathankot", lat: 32.2643, lng: 75.6421 },
+      { name: "Moga", lat: 30.8165, lng: 75.1717 },
+      { name: "Firozpur", lat: 30.9331, lng: 74.6225 },
+      { name: "Sangrur", lat: 30.2458, lng: 75.8421 },
+      { name: "Kapurthala", lat: 31.3800, lng: 75.3810 },
+      { name: "Gurdaspur", lat: 32.0414, lng: 75.4031 },
+      { name: "Faridkot", lat: 30.6760, lng: 74.7580 },
+      { name: "Barnala", lat: 30.3819, lng: 75.5468 },
+      { name: "Rupnagar", lat: 30.9661, lng: 76.5231 },
+      { name: "Fazilka", lat: 30.4020, lng: 74.0280 },
+      { name: "Tarn Taran", lat: 31.4519, lng: 74.9278 }
+    ],
+    "Haryana": [
+      { name: "Gurugram", lat: 28.4595, lng: 77.0266 },
+      { name: "Faridabad", lat: 28.4089, lng: 77.3178 },
+      { name: "Panipat", lat: 29.3909, lng: 76.9635 },
+      { name: "Ambala", lat: 30.3782, lng: 76.7767 },
+      { name: "Hisar", lat: 29.1492, lng: 75.7217 },
+      { name: "Karnal", lat: 29.6857, lng: 76.9905 },
+      { name: "Rohtak", lat: 28.8955, lng: 76.6066 },
+      { name: "Sonipat", lat: 28.9931, lng: 77.0151 }
+    ],
+    "Chandigarh": [
+      { name: "Chandigarh", lat: 30.7333, lng: 76.7794 },
     ],
     "Uttar Pradesh": [
       { name: "Lucknow", lat: 26.8467, lng: 80.9462 },

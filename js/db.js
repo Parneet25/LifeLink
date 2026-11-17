@@ -16,6 +16,16 @@ class LifeLinkDatabase {
     if (!localStorage.getItem(this.storageKeys.DONORS)) {
       this.seedInitialData();
     }
+    this.migrateLegacyPunjabRegion();
+  }
+
+  migrateLegacyPunjabRegion() {
+    const donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
+    const legacyDemoDonor = donors.find(donor => donor.id === "LL-DNR-1009");
+    if (legacyDemoDonor && legacyDemoDonor.state === "Punjab & Haryana" && legacyDemoDonor.city === "Chandigarh") {
+      legacyDemoDonor.state = "Chandigarh";
+      localStorage.setItem(this.storageKeys.DONORS, JSON.stringify(donors));
+    }
   }
 
   /**
@@ -173,7 +183,7 @@ class LifeLinkDatabase {
         age: 34,
         gender: "Male",
         bloodGroup: "B+",
-        state: "Punjab & Haryana",
+        state: "Chandigarh",
         city: "Chandigarh",
         pinCode: "160017",
         contactNumber: "9814012345",

@@ -497,7 +497,8 @@
           <div class="section-header">
             <span class="section-badge"><i class="fa-solid fa-hand-holding-heart"></i> Save Lives</span>
             <h2 class="section-title">Register as a Voluntary Blood Donor</h2>
-            <p class="section-desc">Join our trusted network of humanitarian volunteers. Your contact details remain confidential and are accessed exclusively through privacy-safe patient requests.</p>
+            <p class="section-desc">Join our trusted network of humanitarian volunteers. Your contact details remain confidential and are accessed exclusively through privacy-safe patient requests. Punjab donors can enter any city, village, or locality and their PIN code.</p>
+            <p class="section-desc">This GitHub Pages demo stores registrations only in your browser; they are not shared with other visitors. Do not rely on this demo for emergency donor matching.</p>
           </div>
 
           <div class="form-card">
@@ -556,15 +557,13 @@
                 <!-- City -->
                 <div class="form-group">
                   <label class="form-label" for="reg-city">City / Locality *</label>
-                  <select class="form-control" id="reg-city" required>
-                    <option value="">Select City</option>
-                  </select>
+                  <input type="text" class="form-control" id="reg-city" placeholder="e.g. Ludhiana, village, or locality" required>
                 </div>
 
                 <!-- PIN Code -->
                 <div class="form-group">
                   <label class="form-label" for="reg-pincode">Postal PIN Code * <span class="optional">6 Digits</span></label>
-                  <input type="text" class="form-control" id="reg-pincode" maxlength="6" placeholder="e.g. 110001" required>
+                  <input type="text" class="form-control" id="reg-pincode" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code" placeholder="e.g. 141001" required>
                 </div>
 
                 <!-- Mobile Number -->
@@ -1491,11 +1490,11 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="edit-prof-city">City</label>
-              <select class="form-control" id="edit-prof-city" required></select>
+              <input type="text" class="form-control" id="edit-prof-city" required>
             </div>
             <div class="form-group form-full">
               <label class="form-label" for="edit-prof-pincode">Postal PIN Code</label>
-              <input type="text" class="form-control" id="edit-prof-pincode" maxlength="6" required>
+              <input type="text" class="form-control" id="edit-prof-pincode" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code" required>
             </div>
             <div class="form-group form-full">
               <label class="checkbox-label">
