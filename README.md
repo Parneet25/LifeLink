@@ -12,13 +12,13 @@ The system is developed with a sophisticated **wine/burgundy design system**, ro
 
 ---
 
-## 2. Link For The Website:
+## ⛓️‍💥 2. Link For The Website:
 
 https://parneet25.github.io/LifeLink/
 
 ---
 
-## 🌟 2. Key Features
+## 🌟 3. Key Features
 
 ### 🩸 Core Modules
 1. **Dynamic Home Page & Impact Metrics**: Live calculated impact statistics directly linked to database records (Total Donors, Blood Requests, Fulfilled Requests, Cities Covered).
@@ -34,7 +34,7 @@ https://parneet25.github.io/LifeLink/
 
 ---
 
-## 🎨 3. Brand Identity & Visual Design Tokens
+## 🎨 4. Brand Identity & Visual Design Tokens
 
 - **Primary Wine**: `#64152F`
 - **Deep Burgundy**: `#3D0B1D`
@@ -51,7 +51,7 @@ https://parneet25.github.io/LifeLink/
 
 ---
 
-## 🛠️ 4. Technology Stack
+## 🛠️ 5. Technology Stack
 
 - **Frontend**: Semantic HTML5, CSS3 Custom Properties (CSS Variables, Flexbox, Responsive Grid), ES6+ JavaScript (Object-Oriented Single Page Application Architecture).
 - **Mapping Engine**: Leaflet 1.9.4 & OpenStreetMap (Active Default) with Google Maps JavaScript API integration hooks.
@@ -63,7 +63,7 @@ https://parneet25.github.io/LifeLink/
 
 ---
 
-## 📁 5. Folder Structure
+## 📁 6. Folder Structure
 
 ```
 lifelink/
@@ -97,7 +97,7 @@ lifelink/
 
 ---
 
-## 🚀 6. How to Run on VS Code
+## 🚀 7. How to Run on VS Code
 
 ### Option A: Standard Project (Recommended)
 1. Open **Visual Studio Code**.
@@ -116,7 +116,7 @@ lifelink/
 ### Option C: Direct Browser Opening
 1. Double-click `index.html` or `standalone.html` to open directly via file protocol (`file:///...`). All local storage persistence, charts, maps, and forms work immediately!
 
-## 🌐 7. Deploy on GitHub Pages
+## 🌐 8. Deploy on GitHub Pages
 
 The repository includes a GitHub Actions workflow that publishes the project from the `main` branch. In GitHub, open **Settings → Pages** and set the build and deployment source to **GitHub Actions**. Each push to `main` then deploys the site at:
 
@@ -126,7 +126,7 @@ Keep the project folders (`css/`, `js/`, and `assets/`) alongside `index.html`; 
 
 ---
 
-## 🔑 8. Demo Accounts & Examiner Viva Shortcuts
+## 🔑 9. Demo Accounts & Examiner Viva Shortcuts
 
 The system includes pre-configured demo credentials and **1-Click Login buttons** inside the Sign In modal for easy testing during practical vivas:
 
@@ -140,7 +140,7 @@ The system includes pre-configured demo credentials and **1-Click Login buttons*
 
 ---
 
-## ☁️ 9. Firebase Configuration (Optional Cloud Mode)
+## ☁️ 10. Firebase Configuration (Optional Cloud Mode)
 
 To connect real Google Firebase services:
 1. Create a project at [Firebase Console](https://console.firebase.google.com/).
@@ -161,7 +161,7 @@ To connect real Google Firebase services:
 
 ---
 
-## 🗺️ 10. Google Maps Configuration (Optional)
+## 🗺️ 11. Google Maps Configuration (Optional)
 
 By default, LifeLink uses **Leaflet + OpenStreetMap**, which is 100% free and requires **zero API keys**. If you wish to switch to Google Maps:
 1. Get an API key from [Google Cloud Console](https://console.cloud.google.com/) with **Maps JavaScript API** enabled.
@@ -172,7 +172,7 @@ By default, LifeLink uses **Leaflet + OpenStreetMap**, which is 100% free and re
 
 ---
 
-## 🛡️ 11. Security, Privacy & Academic Disclaimers
+## 🛡️ 12. Security, Privacy & Academic Disclaimers
 
 1. **Academic Capstone Prototype**: LifeLink is an educational project created for **BTech CSE326**. It is not an authorized blood bank or clinical diagnostic service.
 2. **Clinical Authority**: Final blood compatibility, donor eligibility, and transfusion protocols belong exclusively to qualified medical doctors and authorized blood transfusion centers.
