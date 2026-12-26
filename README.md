@@ -51,9 +51,8 @@ The system is developed with a sophisticated **wine/burgundy design system**, ro
 - **Mapping Engine**: Leaflet 1.9.4 & OpenStreetMap (Active Default) with Google Maps JavaScript API integration hooks.
 - **Data Visualization**: Chart.js 4.4.0 (Interactive Canvas Charts).
 - **Icons & Graphics**: Font Awesome 6.4.2 CDN, Custom Scalable SVG Vector Illustrations.
-- **Storage Layer**: Dual-Architecture:
-  - High-performance persistent `LifeLinkDB` Local Database Engine (pre-seeded with realistic Indian demographic data).
-  - Production-ready Cloud Firestore & Firebase Auth synchronization hook (`firebase-config.js` and `firestore.rules`).
+- **Authentication**: Firebase Google Sign-In; `parneet250708@gmail.com` is the configured administrator.
+- **Storage Layer**: `LifeLinkDB` currently uses browser local storage. Donor profiles and requests are not yet shared between visitors or devices; Firestore data migration is still required.
 
 ---
 
@@ -116,42 +115,24 @@ The repository includes a GitHub Actions workflow that publishes the project fro
 
 `https://parneet25.github.io/LifeLink/`
 
-Keep the project folders (`css/`, `js/`, and `assets/`) alongside `index.html`; its relative asset paths are designed to work from the repository subpath. GitHub Pages hosts static files only. By default, LifeLink stores demo data in the current browser's local storage, so it is not shared between visitors or devices. Shared cloud data requires configuring Firebase separately.
+Keep the project folders (`css/`, `js/`, and `assets/`) alongside `index.html`; its relative asset paths are designed to work from the repository subpath. GitHub Pages hosts static files only. Google sign-in authenticates users, but donor profiles and requests remain in the current browser's local storage and are not shared between visitors or devices.
 
 ---
 
-## 🔑 8. Demo Accounts & Examiner Viva Shortcuts
+## 🔑 8. Sign-In
 
-The system includes pre-configured demo credentials and **1-Click Login buttons** inside the Sign In modal for easy testing during practical vivas:
-
-| Role | Email | Password | Linked Profile |
-| :--- | :--- | :--- | :--- |
-| **System Administrator** | `admin@lifelink.org` | `Admin@1234` | Full access to Admin Dashboard, donors table, request status changer, charts, and reset tools |
-| **Voluntary Donor** | `priya.sharma@example.com` | `Donor@1234` | Priya Sharma (A+ Donor, New Delhi), Donor Dashboard, availability toggle, cooldown tracker |
-| **Voluntary Donor 2** | `rahul.verma@example.com` | `Donor@1234` | Rahul Verma (O+ Donor, Mumbai) |
-
-> 💡 **Viva Tip:** Click "Sign In" in the top navbar and click either **"Login as Admin"** or **"Login as Demo Donor"** to test role-based dashboards without typing!
+Use **Continue with Google** to sign in with any Google account. The email `parneet250708@gmail.com` receives the administrator role; all other Google accounts receive the donor role. Users must register a donor profile before opening their donor dashboard.
 
 ---
 
-## ☁️ 9. Firebase Configuration (Optional Cloud Mode)
+## ☁️ 9. Firebase Google Sign-In Setup
 
-To connect real Google Firebase services:
-1. Create a project at [Firebase Console](https://console.firebase.google.com/).
-2. Enable **Email/Password** in Authentication -> Sign-in method.
-3. Create a **Cloud Firestore Database**.
-4. Copy the rules from `firestore.rules` into the Firestore Rules tab in your Firebase Console.
-5. In `js/firebase-config.js`, update `FIREBASE_CONFIG` with your API keys:
-   ```javascript
-   const FIREBASE_CONFIG = {
-     apiKey: "YOUR_API_KEY",
-     authDomain: "your-app.firebaseapp.com",
-     projectId: "your-app",
-     storageBucket: "your-app.appspot.com",
-     messagingSenderId: "1234567890",
-     appId: "1:1234567890:web:abcdef"
-   };
-   ```
+The Firebase Web App config is set in `js/firebase-config.js`. To enable sign-in in the Firebase Console:
+1. Open **Authentication → Sign-in method** and enable **Google**. Choose a support email and save.
+2. Open **Authentication → Settings → Authorized domains** and add the deployed host, such as `parneet25.github.io`. Add `localhost` if testing on a local web server.
+3. Open the hosted LifeLink page and use **Continue with Google**.
+
+The administrator email is set in both `js/firebase-config.js` and `firestore.rules`. The rules file's admin check does not make the application's local-storage data cloud-backed. Do not deploy the current Firestore rules for a real public donor database without reviewing and hardening the collection access rules first. Shared donor/request data needs a Firestore integration and privacy-focused rules before public use.
 
 ---
 

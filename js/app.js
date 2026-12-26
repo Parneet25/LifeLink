@@ -497,6 +497,13 @@ class LifeLinkApplication {
   }
 
   handleDonorRegistration() {
+    const signedInUser = window.LifeLinkAuth.getCurrentUser();
+    if (window.LifeLinkFirebase.isCloudActive && !signedInUser) {
+      this.showToast("Sign-In Required", "Sign in with Google before registering a donor profile.", "info");
+      this.openModal("login-modal");
+      return;
+    }
+
     const fullName = document.getElementById("reg-name").value.trim();
     const age = parseInt(document.getElementById("reg-age").value, 10);
     const gender = document.getElementById("reg-gender").value;
@@ -505,9 +512,8 @@ class LifeLinkApplication {
     const city = document.getElementById("reg-city").value.trim();
     const pinCode = document.getElementById("reg-pincode").value.trim();
     const contactNumber = document.getElementById("reg-phone").value.trim();
-    const email = document.getElementById("reg-email").value.trim();
+    const email = signedInUser ? signedInUser.email : document.getElementById("reg-email").value.trim();
     const lastDonationDate = document.getElementById("reg-last-date").value;
-    const password = document.getElementById("reg-password").value;
     const consentStore = document.getElementById("reg-consent-store").checked;
     const consentPublic = document.getElementById("reg-consent-public").checked;
 
@@ -540,10 +546,6 @@ class LifeLinkApplication {
       this.showToast("Invalid Email", "Please enter a valid email address.", "error");
       return;
     }
-    if (password && password.length < 6) {
-      this.showToast("Weak Password", "Please set an account password with at least 6 characters.", "error");
-      return;
-    }
     if (!consentStore) {
       this.showToast("Consent Required", "You must consent to storing your registration details to connect with patients.", "error");
       return;
@@ -562,7 +564,6 @@ class LifeLinkApplication {
         email,
         lastDonationDate,
         status: "Available",
-        password,
         consentStore,
         consentPublicSearch: consentPublic
       });
@@ -574,10 +575,10 @@ class LifeLinkApplication {
       
       this.openModal("reg-success-modal");
       document.getElementById("donor-registration-form").reset();
+      if (signedInUser) {
+        document.getElementById("reg-email").value = signedInUser.email;
+      }
       this.setupImpactCounters();
-
-      // Automatically sign in the registered donor
-      window.LifeLinkAuth.login(email, password);
     } catch (err) {
       this.showToast("Registration Failed", err.message, "error");
     }
@@ -948,15 +949,14 @@ class LifeLinkApplication {
     const user = window.LifeLinkAuth.getCurrentUser();
     if (!user) return;
 
-    let donor = null;
-    if (user.donorId) {
-      donor = window.LifeLinkDB.getDonorById(user.donorId);
-    }
-    // If admin viewing or test fallback
+    const donor = (user.donorId && window.LifeLinkDB.getDonorById(user.donorId))
+      || window.LifeLinkDB.getDonors().find(record => record.email.toLowerCase() === user.email.toLowerCase());
     if (!donor) {
-      donor = window.LifeLinkDB.getDonors()[0];
+      this.showToast("Donor Profile Needed", "Register as a donor before opening your donor dashboard.", "info");
+      window.location.hash = "#register";
+      return;
     }
-    if (!donor) return;
+    user.donorId = donor.id;
 
     // Welcome Info
     document.getElementById("donor-dash-greeting").textContent = `Welcome back, ${donor.fullName}!`;
@@ -1237,6 +1237,12 @@ class LifeLinkApplication {
   handleAuthChange(user) {
     const authActions = document.getElementById("nav-auth-actions");
     const mobileAuth = document.getElementById("mobile-auth-actions");
+    const registrationEmail = document.getElementById("reg-email");
+
+    if (registrationEmail && window.LifeLinkFirebase.isCloudActive) {
+      registrationEmail.readOnly = true;
+      registrationEmail.value = user ? user.email : "";
+    }
 
     if (!authActions) return;
 
@@ -1256,7 +1262,7 @@ class LifeLinkApplication {
 
       if (mobileAuth) {
         mobileAuth.innerHTML = `
-          <div style="font-size: 0.85rem; color: #777; margin-bottom: 0.5rem;">Signed in as <strong>${user.name}</strong></div>
+          <div style="font-size: 0.85rem; color: #777; margin-bottom: 0.5rem;">Signed in as <strong class="mobile-auth-name"></strong></div>
           <a href="${dashHash}" class="btn btn-sm btn-primary" style="width: 100%; margin-bottom: 0.5rem;">
             ${dashLabel}
           </a>
@@ -1264,6 +1270,7 @@ class LifeLinkApplication {
             Sign Out
           </button>
         `;
+        mobileAuth.querySelector(".mobile-auth-name").textContent = user.name;
       }
     } else {
       authActions.innerHTML = `
@@ -1285,6 +1292,19 @@ class LifeLinkApplication {
           </a>
         `;
       }
+    }
+  }
+
+  async signInWithGoogle() {
+    try {
+      const user = await window.LifeLinkAuth.signInWithGoogle();
+      this.closeModal("login-modal");
+      this.showToast("Signed In", `Welcome, ${user.name}.`, "success");
+      if (user.role === "admin") {
+        window.location.hash = "#admin-dashboard";
+      }
+    } catch (err) {
+      this.showToast("Google Sign-In Failed", err.message, "error");
     }
   }
 

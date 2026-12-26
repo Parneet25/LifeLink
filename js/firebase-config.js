@@ -2,22 +2,19 @@
  * LIFELINK — FIREBASE CLOUD FIRESTORE & AUTHENTICATION INTEGRATION
  * BTech CSE326 Academic Capstone Project
  * 
- * Instructions:
- * 1. Create a Firebase project at https://console.firebase.google.com/
- * 2. Enable "Email/Password" under Authentication -> Sign-in method.
- * 3. Create a Cloud Firestore database in Production or Test mode.
- * 4. Deploy the security rules provided in `firestore.rules`.
- * 5. Replace the placeholder values below with your Firebase Web App credentials.
+ * The Firebase Web App config is public client configuration, not a service-account key.
  */
 
 const FIREBASE_CONFIG = {
-  apiKey: "YOUR_FIREBASE_API_KEY",
-  authDomain: "lifelink-blood-system.firebaseapp.com",
-  projectId: "lifelink-blood-system",
-  storageBucket: "lifelink-blood-system.appspot.com",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abcdef123456"
+  apiKey: "AIzaSyAGQj_VcnlkirPWtMKNO4gscezfK4CFW0s",
+  authDomain: "lifelink-658e8.firebaseapp.com",
+  projectId: "lifelink-658e8",
+  storageBucket: "lifelink-658e8.firebasestorage.app",
+  messagingSenderId: "640835342958",
+  appId: "1:640835342958:web:6841bfa6101d92af0acc7f"
 };
+
+const LIFELINK_ADMIN_EMAIL = "parneet250708@gmail.com";
 
 class FirebaseSyncManager {
   constructor() {
@@ -28,27 +25,25 @@ class FirebaseSyncManager {
   }
 
   initFirebase() {
-    // Check if real credentials have been provided (not placeholders)
-    if (FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("YOUR_")) {
-      try {
-        if (typeof firebase !== "undefined") {
-          firebase.initializeApp(FIREBASE_CONFIG);
-          this.db = firebase.firestore();
-          this.auth = firebase.auth();
-          this.isCloudActive = true;
-          console.log("[LifeLink] Firebase Cloud Firestore initialized successfully.");
-        }
-      } catch (e) {
-        console.warn("[LifeLink] Firebase initialization deferred, running on high-fidelity Local Persistent DB:", e);
-      }
-    } else {
-      console.log("[LifeLink] Storage Engine: Local Persistent DB (Ready for Firebase Cloud integration).");
+    if (typeof firebase === "undefined") {
+      throw new Error("Firebase SDK failed to load. Check your network connection and Firebase script tags.");
     }
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(FIREBASE_CONFIG);
+    }
+
+    this.db = firebase.firestore();
+    this.auth = firebase.auth();
+    this.isCloudActive = true;
+    console.log("[LifeLink] Firebase Authentication initialized. App records still use browser-local storage.");
   }
 
   getStatus() {
     return {
-      activeEngine: this.isCloudActive ? "Firebase Cloud Firestore" : "Local Persistent Engine (LocalStorage)",
+      activeEngine: this.isCloudActive
+        ? "Firebase Authentication + browser-local records"
+        : "Local Persistent Engine (LocalStorage)",
       isCloudActive: this.isCloudActive,
       projectId: FIREBASE_CONFIG.projectId
     };

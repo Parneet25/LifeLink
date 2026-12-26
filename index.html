@@ -498,7 +498,7 @@
             <span class="section-badge"><i class="fa-solid fa-hand-holding-heart"></i> Save Lives</span>
             <h2 class="section-title">Register as a Voluntary Blood Donor</h2>
             <p class="section-desc">Join our trusted network of humanitarian volunteers. Your contact details remain confidential and are accessed exclusively through privacy-safe patient requests. Punjab donors can enter any city, village, or locality and their PIN code.</p>
-            <p class="section-desc">This GitHub Pages demo stores registrations only in your browser; they are not shared with other visitors. Do not rely on this demo for emergency donor matching.</p>
+            <p class="section-desc">Google sign-in is enabled, but donor registrations and blood requests are still stored only in this browser and are not shared with other visitors. Do not rely on this demo for emergency donor matching.</p>
           </div>
 
           <div class="form-card">
@@ -582,12 +582,6 @@
                 <div class="form-group">
                   <label class="form-label" for="reg-last-date">Last Blood Donation Date <span class="optional">Optional</span></label>
                   <input type="date" class="form-control" id="reg-last-date">
-                </div>
-
-                <!-- Password for Account Authentication -->
-                <div class="form-group">
-                  <label class="form-label" for="reg-password">Account Password * <span class="optional">Min 6 characters</span></label>
-                  <input type="password" class="form-control" id="reg-password" placeholder="••••••••" required>
                 </div>
 
                 <!-- Consent Safeguards -->
@@ -1226,36 +1220,12 @@
       </div>
       <div class="modal-body">
         
-        <!-- Viva Demo Quick Login Buttons -->
-        <div style="background: var(--blush-soft); border: 1px solid var(--blush-border); border-radius: var(--radius-md); padding: 1.15rem; margin-bottom: 1.5rem;">
-          <div style="font-size: 0.825rem; font-weight: 700; color: var(--wine-primary); margin-bottom: 0.6rem;">
-            <i class="fa-solid fa-graduation-cap"></i> 1-CLICK DEMO LOGIN:
-          </div>
-          <div style="display: flex; gap: 0.75rem;">
-            <button class="btn btn-sm btn-primary" onclick="window.LifeLinkAuth.quickDemoLogin('admin'); window.LifeLinkApp.closeModal('login-modal'); window.location.hash='#admin-dashboard';">
-              <i class="fa-solid fa-shield-halved"></i> Login as Admin
-            </button>
-            <button class="btn btn-sm btn-secondary" onclick="window.LifeLinkAuth.quickDemoLogin('donor'); window.LifeLinkApp.closeModal('login-modal'); window.location.hash='#donor-dashboard';">
-              <i class="fa-solid fa-user"></i> Login as Demo Donor
-            </button>
-          </div>
-        </div>
-
-        <form id="standard-login-form" onsubmit="event.preventDefault(); try { window.LifeLinkAuth.login(document.getElementById('login-email').value, document.getElementById('login-password').value); window.LifeLinkApp.closeModal('login-modal'); } catch(e) { window.LifeLinkApp.showToast('Login Failed', e.message, 'error'); }">
-          <div class="form-group" style="margin-bottom: 1.25rem;">
-            <label class="form-label" for="login-email">Email Address</label>
-            <input type="email" class="form-control" id="login-email" placeholder="e.g. admin@lifelink.org" required>
-          </div>
-
-          <div class="form-group" style="margin-bottom: 1.5rem;">
-            <label class="form-label" for="login-password">Password</label>
-            <input type="password" class="form-control" id="login-password" placeholder="••••••••" required>
-          </div>
-
-          <button type="submit" class="btn btn-primary" style="width: 100%;">
-            <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In
-          </button>
-        </form>
+        <button class="btn btn-primary" type="button" style="width: 100%;" onclick="window.LifeLinkApp.signInWithGoogle()">
+          <i class="fa-brands fa-google"></i> Continue with Google
+        </button>
+        <p style="text-align: center; margin: 0.85rem 0 0; font-size: 0.8rem; color: var(--text-secondary);">
+          Sign in with any Google account. Admin access is reserved for the configured administrator.
+        </p>
 
         <div style="text-align: center; margin-top: 1.25rem; font-size: 0.85rem; color: var(--text-secondary);">
           Don't have an account yet? <a href="#register" onclick="window.LifeLinkApp.closeModal('login-modal')">Register as a Donor</a>
@@ -1525,6 +1495,11 @@
   
   <!-- Chart.js CDN for Admin Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Firebase compat SDKs for Google Authentication and Firestore -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
   <!-- LifeLink Modular Scripts -->
   <script src="js/config.js"></script>

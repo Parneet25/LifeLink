@@ -8,8 +8,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && 
-        exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid));
+      return isSignedIn()
+        && request.auth.token.email == 'parneet250708@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
     function isOwner(userId) {
