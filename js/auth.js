@@ -37,7 +37,7 @@ class LifeLinkAuth {
       email: firebaseUser.email,
       role: isAdmin ? "admin" : "donor",
       donorId: null,
-      authProvider: "google.com",
+      authProvider: firebaseUser.providerData[0]?.providerId || "password",
       emailVerified: firebaseUser.emailVerified
     };
   }
@@ -89,6 +89,20 @@ class LifeLinkAuth {
 
     const provider = new firebase.auth.GoogleAuthProvider();
     const result = await this.cloudAuth.signInWithPopup(provider);
+    this.currentUser = this.toLifeLinkUser(result.user);
+    this.onAuthChange();
+    return this.currentUser;
+  }
+
+  async signInWithEmailPassword(email, password) {
+    if (!this.cloudAuth) {
+      throw new Error("Email and password sign-in is unavailable because Firebase is not configured.");
+    }
+    if (!email || !password) {
+      throw new Error("Please enter both email address and password.");
+    }
+
+    const result = await this.cloudAuth.signInWithEmailAndPassword(email.trim(), password);
     this.currentUser = this.toLifeLinkUser(result.user);
     this.onAuthChange();
     return this.currentUser;

@@ -1308,6 +1308,22 @@ class LifeLinkApplication {
     }
   }
 
+  async signInWithEmailPassword() {
+    const email = document.getElementById("login-email").value;
+    const password = document.getElementById("login-password").value;
+
+    try {
+      const user = await window.LifeLinkAuth.signInWithEmailPassword(email, password);
+      this.closeModal("login-modal");
+      this.showToast("Signed In", `Welcome, ${user.name}.`, "success");
+      if (user.role === "admin") {
+        window.location.hash = "#admin-dashboard";
+      }
+    } catch (err) {
+      this.showToast("Email Sign-In Failed", err.message, "error");
+    }
+  }
+
   // ==========================================
   // MODALS & TOAST NOTIFICATIONS
   // ==========================================
