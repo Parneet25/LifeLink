@@ -99,6 +99,8 @@ class LifeLinkApplication {
     // View-specific initializers
     if (viewName === "home") {
       this.setupImpactCounters();
+      window.LifeLinkMap.init("home-donor-map-div");
+      window.LifeLinkMap.refresh();
     } else if (viewName === "find-donors") {
       this.renderDonorResults();
       if (this.donorListViewMode === "map") {

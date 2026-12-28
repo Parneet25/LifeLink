@@ -15,7 +15,7 @@ The system is developed with a sophisticated **wine/burgundy design system**, ro
 ## 🌟 2. Key Features
 
 ### 🩸 Core Modules
-1. **Dynamic Home Page & Impact Metrics**: Live calculated impact statistics directly linked to database records (Total Donors, Blood Requests, Fulfilled Requests, Cities Covered).
+1. **Dynamic Home Page & Impact Metrics**: Live calculated impact statistics and a privacy-safe map of available donor clusters, alongside database-linked totals (Total Donors, Blood Requests, Fulfilled Requests, Cities Covered).
 2. **Voluntary Donor Registration**: Real-time validation (Indian phone format `[6-9]\d{9}`, Indian PIN format `[1-9]\d{5}`, age eligibility 18–65, consent checkboxes). Punjab donors can enter a city, village, or locality rather than being limited to a preset city list.
 3. **Smart Donor Search & Filtering**: Multi-parameter search by Blood Group, State, City, PIN code, and Availability, with an intelligent **"Include Compatible Donors"** toggle (e.g., matching O- universal donors with B+ patients).
 4. **Emergency Blood Appeal Submission**: Structured requisition form capturing hospital name, city, units required, and urgency levels (**Critical Emergency**, **Urgent**, **Routine**), generating unique reference IDs (e.g. `LL-REQ-7101`).

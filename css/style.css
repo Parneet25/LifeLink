@@ -1048,7 +1048,8 @@ button, input, select, textarea {
   background-color: #E5E7EB;
 }
 
-#donor-map-div {
+#donor-map-div,
+#home-donor-map-div {
   width: 100%;
   height: 100%;
 }
