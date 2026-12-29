@@ -10,6 +10,8 @@
 
 The system is developed with a sophisticated **wine/burgundy design system**, role-based access control, interactive red blood cell (RBC) compatibility algorithms, geographic mapping, and medical safety cooldown enforcement (90-day intervals).
 
+Link for the website: https://parneet25.github.io/LifeLink/
+
 ---
 
 ## 🌟 2. Key Features
