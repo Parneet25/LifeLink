@@ -1,749 +1,573 @@
 /**
- * LIFELINK — DATA ACCESS LAYER & LOCAL DATABASE ENGINE
- * BTech CSE326 Academic Capstone Project
- * Provides persistent storage with realistic Indian healthcare seed data,
- * dynamic metrics calculation, and Firebase Cloud sync points.
+ * Cloud Firestore data access layer.
+ * Public collections contain only search/tracking summaries; personal fields stay private.
  */
 
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
+import { auth, db, functions, getFirebaseErrorMessage } from "./firebase-config.js";
+
+const VALID_BLOOD_GROUPS = new Set(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]);
+const VALID_REQUEST_STATUSES = new Set(["Pending", "In Progress", "Fulfilled", "Cancelled"]);
+const VALID_CONTACT_STATUSES = new Set(["Accepted", "Declined", "Completed"]);
+
+function snapshotRecord(snapshot) {
+  const data = snapshot.data();
+  for (const [key, value] of Object.entries(data)) {
+    if (value && typeof value.toDate === "function") {
+      data[key] = value.toDate().toISOString();
+    }
+  }
+  return { id: snapshot.id, ...data };
+}
+
+function donorPrivateProfile(record) {
+  const fields = [
+    "donorId", "fullName", "age", "gender", "bloodGroup", "state", "city",
+    "pinCode", "contactNumber", "email", "lastDonationDate", "status",
+    "consentStore", "consentPublicSearch", "totalDonations"
+  ];
+  return Object.fromEntries(fields.filter(field => field in record).map(field => [field, record[field]]));
+}
+
+function normalizedName(name) {
+  const parts = String(name || "").trim().split(/\s+/);
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0] || "LifeLink donor";
+}
+
+function validateDonor(data) {
+  if (!data.fullName || data.fullName.trim().length < 3 || data.fullName.trim().length > 100) {
+    throw new Error("Enter your full name (3 to 100 characters).");
+  }
+  if (!Number.isInteger(Number(data.age)) || Number(data.age) < 18 || Number(data.age) > 65) {
+    throw new Error("Donors must be between 18 and 65 years old.");
+  }
+  if (!VALID_BLOOD_GROUPS.has(data.bloodGroup)) throw new Error("Select a valid blood group.");
+  if (!data.state || data.state.length > 80 || !data.city || data.city.trim().length > 100) {
+    throw new Error("Enter a valid state and city.");
+  }
+  if ((data.gender || "").length > 40) throw new Error("Gender information must be 40 characters or fewer.");
+  if (!/^[1-9]\d{5}$/.test(data.pinCode || "")) throw new Error("Enter a valid 6-digit postal PIN code.");
+  if (!/^[6-9]\d{9}$/.test(data.contactNumber || "")) throw new Error("Enter a valid 10-digit Indian mobile number.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email || "") || data.email.length > 254) {
+    throw new Error("Enter a valid email address.");
+  }
+  if (data.lastDonationDate && !/^\d{4}-\d{2}-\d{2}$/.test(data.lastDonationDate)) {
+    throw new Error("Enter a valid last donation date.");
+  }
+  if (data.consentStore !== true) throw new Error("Consent to secure donor record storage is required.");
+}
+
+function validateBloodRequest(data) {
+  if (!data.requesterName || !data.patientName || !data.hospitalName || !data.hospitalCity ||
+      data.requesterName.length > 100 || data.patientName.length > 100 ||
+      data.hospitalName.length > 150 || data.hospitalCity.length > 100 ||
+      !data.state || data.state.length > 80) {
+    throw new Error("Complete the required requester, patient, hospital, and city fields.");
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.idempotencyKey || "")) {
+    throw new Error("Refresh the request form and try again.");
+  }
+  if (!VALID_BLOOD_GROUPS.has(data.bloodGroup)) throw new Error("Select a valid blood group.");
+  if (!Number.isInteger(Number(data.unitsRequired)) || Number(data.unitsRequired) < 1 || Number(data.unitsRequired) > 10) {
+    throw new Error("Units required must be between 1 and 10.");
+  }
+  if (data.consentToProcessRequest !== true) {
+    throw new Error("Consent to process this blood request is required.");
+  }
+  if (!/^[6-9]\d{9}$/.test(data.contactNumber || "")) throw new Error("Enter a valid 10-digit Indian mobile number.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data.requiredDate || "")) throw new Error("Enter a valid required date.");
+  if (!["Emergency", "Urgent", "Routine"].includes(data.urgency)) throw new Error("Select a valid urgency.");
+  if (data.pinCode && !/^[1-9]\d{5}$/.test(data.pinCode)) throw new Error("Enter a valid 6-digit postal PIN code.");
+  if (data.email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) || data.email.length > 254)) {
+    throw new Error("Enter a valid email address.");
+  }
+  if ((data.notes || "").length > 1000) throw new Error("Request notes must be 1,000 characters or fewer.");
+}
+
 class LifeLinkDatabase {
-  constructor() {
-    this.storageKeys = LIFELINK_CONFIG.STORAGE_KEYS;
-    this.initDatabase();
+  currentUser() {
+    return window.LifeLinkAuth?.getCurrentUser() || null;
   }
 
-  initDatabase() {
-    // Check if initial seeding is required
-    if (!localStorage.getItem(this.storageKeys.DONORS)) {
-      this.seedInitialData();
+  isAdmin() {
+    return !!window.LifeLinkAuth?.isAdmin();
+  }
+
+  async getDonors(filters = {}, { includePrivate = false } = {}) {
+    try {
+      const donorCollection = collection(db, "donors");
+      const donorQuery = this.isAdmin()
+        ? query(donorCollection)
+        : query(
+          donorCollection,
+          where("consentPublicSearch", "==", true),
+          where("status", "in", ["Available", "Cooldown"])
+        );
+      const snapshot = await getDocs(donorQuery);
+      let donors = snapshot.docs.map(snapshotRecord);
+
+      if (includePrivate) {
+        if (!this.isAdmin()) throw new Error("Only an administrator can access private donor details.");
+        donors = await Promise.all(donors.map(async donor => {
+          const privateSnapshot = await getDoc(doc(db, "users", donor.id));
+          const privateProfile = privateSnapshot.exists() ? privateSnapshot.data().donorProfile : null;
+          return privateProfile
+            ? {
+              ...donor,
+              ...privateProfile,
+              id: donor.id,
+              status: donor.status,
+              displayId: `LL-DNR-${donor.id.slice(0, 8).toUpperCase()}`
+            }
+            : donor;
+        }));
+      } else {
+        donors = donors.map(donor => ({ ...donor, fullName: donor.displayName }));
+      }
+
+      return donors.filter(donor => {
+        if (filters.onlyDiscoverable && donor.consentPublicSearch !== true) return false;
+        if (filters.bloodGroup && filters.bloodGroup !== "ALL" && donor.bloodGroup !== filters.bloodGroup) return false;
+        if (filters.state && filters.state !== "ALL" && donor.state.toLowerCase() !== filters.state.toLowerCase()) return false;
+        if (filters.city && !donor.city.toLowerCase().includes(filters.city.trim().toLowerCase())) return false;
+        if (filters.pinCode && !String(donor.pinCode || "").includes(filters.pinCode.trim())) return false;
+        if (filters.availability && filters.availability !== "ALL" && donor.status !== filters.availability) return false;
+        return true;
+      });
+    } catch (error) {
+      console.error("Could not load donor records:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Donor search failed. Check your connection and try again."));
     }
-    this.migrateLegacyPunjabRegion();
   }
 
-  migrateLegacyPunjabRegion() {
-    const donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
-    const legacyDemoDonor = donors.find(donor => donor.id === "LL-DNR-1009");
-    if (legacyDemoDonor && legacyDemoDonor.state === "Punjab & Haryana" && legacyDemoDonor.city === "Chandigarh") {
-      legacyDemoDonor.state = "Chandigarh";
-      localStorage.setItem(this.storageKeys.DONORS, JSON.stringify(donors));
+  async getDonorById(id) {
+    try {
+      const donorSnapshot = await getDoc(doc(db, "donors", id));
+      if (!donorSnapshot.exists()) return null;
+      const donor = snapshotRecord(donorSnapshot);
+      const user = this.currentUser();
+      if (!this.isAdmin() && (!user || user.id !== id)) {
+        return { ...donor, fullName: donor.displayName };
+      }
+
+      const privateSnapshot = await getDoc(doc(db, "users", id));
+      const privateProfile = privateSnapshot.exists() ? privateSnapshot.data().donorProfile : null;
+      return privateProfile
+        ? {
+          ...donor,
+          ...privateProfile,
+          id,
+          status: donor.status,
+          displayId: `LL-DNR-${id.slice(0, 8).toUpperCase()}`
+        }
+        : { ...donor, fullName: donor.displayName };
+    } catch (error) {
+      console.error("Could not load donor profile:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Donor profile could not be loaded."));
     }
   }
 
-  /**
-   * Generates realistic seed data for Indian cities, donors, requests, and accounts
-   */
-  seedInitialData() {
-    const seedDonors = [
-      {
-        id: "LL-DNR-1001",
-        fullName: "Rahul Verma",
-        age: 26,
-        gender: "Male",
-        bloodGroup: "O+",
-        state: "Maharashtra",
-        city: "Mumbai",
-        pinCode: "400001",
-        contactNumber: "9820123456",
-        email: "rahul.verma@example.com",
-        lastDonationDate: "2026-07-15",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 4,
-        createdAt: "2026-01-10T10:00:00Z"
-      },
-      {
-        id: "LL-DNR-1002",
-        fullName: "Priya Sharma",
-        age: 24,
-        gender: "Female",
-        bloodGroup: "A+",
-        state: "Delhi NCR",
-        city: "New Delhi",
-        pinCode: "110001",
-        contactNumber: "9811234567",
-        email: "priya.sharma@example.com",
-        lastDonationDate: "2026-08-20",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 3,
-        createdAt: "2026-02-14T11:30:00Z"
-      },
-      {
-        id: "LL-DNR-1003",
-        fullName: "Anand Sundaram",
-        age: 32,
-        gender: "Male",
-        bloodGroup: "B+",
-        state: "Karnataka",
-        city: "Bengaluru",
-        pinCode: "560001",
-        contactNumber: "9845012345",
-        email: "anand.s@example.com",
-        lastDonationDate: "2026-10-18",
-        status: "Cooldown", // within 90 days cooldown
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 6,
-        createdAt: "2026-02-28T09:15:00Z"
-      },
-      {
-        id: "LL-DNR-1004",
-        fullName: "Sneha Nair",
-        age: 28,
-        gender: "Female",
-        bloodGroup: "O-", // Rare universal donor
-        state: "Kerala",
-        city: "Kochi",
-        pinCode: "682001",
-        contactNumber: "9745123456",
-        email: "sneha.nair@example.com",
-        lastDonationDate: "2026-05-10",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 5,
-        createdAt: "2026-03-05T14:20:00Z"
-      },
-      {
-        id: "LL-DNR-1005",
-        fullName: "Dr. Vikram Rao",
-        age: 36,
-        gender: "Male",
-        bloodGroup: "AB+",
-        state: "Telangana",
-        city: "Hyderabad",
-        pinCode: "500001",
-        contactNumber: "9989012345",
-        email: "vikram.rao@example.com",
-        lastDonationDate: "2026-06-25",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 8,
-        createdAt: "2026-03-12T08:45:00Z"
-      },
-      {
-        id: "LL-DNR-1006",
-        fullName: "Kavita Reddy",
-        age: 29,
-        gender: "Female",
-        bloodGroup: "AB-", // Rare
-        state: "Tamil Nadu",
-        city: "Chennai",
-        pinCode: "600001",
-        contactNumber: "9840123456",
-        email: "kavita.r@example.com",
-        lastDonationDate: "2026-07-02",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 2,
-        createdAt: "2026-03-20T16:10:00Z"
-      },
-      {
-        id: "LL-DNR-1007",
-        fullName: "Arjun Banerjee",
-        age: 30,
-        gender: "Male",
-        bloodGroup: "A-",
-        state: "West Bengal",
-        city: "Kolkata",
-        pinCode: "700001",
-        contactNumber: "9830123456",
-        email: "arjun.b@example.com",
-        lastDonationDate: "2026-04-18",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 3,
-        createdAt: "2026-04-02T12:00:00Z"
-      },
-      {
-        id: "LL-DNR-1008",
-        fullName: "Meera Patel",
-        age: 27,
-        gender: "Female",
-        bloodGroup: "B-",
-        state: "Gujarat",
-        city: "Ahmedabad",
-        pinCode: "380001",
-        contactNumber: "9825012345",
-        email: "meera.patel@example.com",
-        lastDonationDate: "2026-08-01",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 2,
-        createdAt: "2026-04-10T10:30:00Z"
-      },
-      {
-        id: "LL-DNR-1009",
-        fullName: "Harpreet Singh",
-        age: 34,
-        gender: "Male",
-        bloodGroup: "B+",
-        state: "Chandigarh",
-        city: "Chandigarh",
-        pinCode: "160017",
-        contactNumber: "9814012345",
-        email: "harpreet.s@example.com",
-        lastDonationDate: "2026-03-12",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 7,
-        createdAt: "2026-04-15T15:40:00Z"
-      },
-      {
-        id: "LL-DNR-1010",
-        fullName: "Rohan Deshmukh",
-        age: 25,
-        gender: "Male",
-        bloodGroup: "O+",
-        state: "Maharashtra",
-        city: "Pune",
-        pinCode: "411001",
-        contactNumber: "9822012345",
-        email: "rohan.d@example.com",
-        lastDonationDate: "2026-09-05",
-        status: "Cooldown",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 3,
-        createdAt: "2026-04-20T11:15:00Z"
-      },
-      {
-        id: "LL-DNR-1011",
-        fullName: "Pooja Mishra",
-        age: 23,
-        gender: "Female",
-        bloodGroup: "A+",
-        state: "Uttar Pradesh",
-        city: "Lucknow",
-        pinCode: "226001",
-        contactNumber: "9415012345",
-        email: "pooja.m@example.com",
-        lastDonationDate: "2026-06-14",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 1,
-        createdAt: "2026-05-01T13:20:00Z"
-      },
-      {
-        id: "LL-DNR-1012",
-        fullName: "Manish Rathore",
-        age: 31,
-        gender: "Male",
-        bloodGroup: "O-",
-        state: "Rajasthan",
-        city: "Jaipur",
-        pinCode: "302001",
-        contactNumber: "9414012345",
-        email: "manish.r@example.com",
-        lastDonationDate: "2026-02-10",
-        status: "Available",
-        consentStore: true,
-        consentPublicSearch: true,
-        totalDonations: 5,
-        createdAt: "2026-05-11T09:00:00Z"
-      }
-    ];
+  async createDonor(donorData) {
+    validateDonor(donorData);
+    const user = auth.currentUser;
+    if (!user) throw new Error("Sign in before registering a donor profile.");
+    if (!user.emailVerified) throw new Error("Verify your email address before creating a donor profile.");
 
-    const seedBloodRequests = [
-      {
-        id: "LL-REQ-7101",
-        requesterName: "Sunil Kapoor",
-        patientName: "Aarav Kapoor",
-        bloodGroup: "O-",
-        hospitalName: "AIIMS New Delhi",
-        hospitalCity: "New Delhi",
-        state: "Delhi NCR",
-        pinCode: "110029",
-        unitsRequired: 2,
-        requiredDate: "2026-11-06",
-        urgency: "Emergency",
-        contactNumber: "9810112233",
-        email: "sunil.kapoor@example.com",
-        notes: "Accidental trauma case in ICU Ward 4. Immediate requirement.",
-        status: "In Progress",
-        createdAt: "2026-11-04T18:30:00Z"
-      },
-      {
-        id: "LL-REQ-7102",
-        requesterName: "Deepa Menon",
-        patientName: "Radha Menon",
-        bloodGroup: "B+",
-        hospitalName: "Tata Memorial Hospital",
-        hospitalCity: "Mumbai",
-        state: "Maharashtra",
-        pinCode: "400012",
-        unitsRequired: 3,
-        requiredDate: "2026-11-07",
-        urgency: "Urgent",
-        contactNumber: "9820556677",
-        email: "deepa.m@example.com",
-        notes: "Scheduled surgery on Friday morning. Replacement blood required.",
-        status: "Pending",
-        createdAt: "2026-11-05T07:15:00Z"
-      },
-      {
-        id: "LL-REQ-7103",
-        requesterName: "Karthik Raja",
-        patientName: "Karthik Raja",
-        bloodGroup: "A+",
-        hospitalName: "Apollo Hospital, Greams Road",
-        hospitalCity: "Chennai",
-        state: "Tamil Nadu",
-        pinCode: "600006",
-        unitsRequired: 1,
-        requiredDate: "2026-11-05",
-        urgency: "Emergency",
-        contactNumber: "9840998877",
-        email: "karthik.raja@example.com",
-        notes: "Cardiac surgery patient requiring fresh platelet unit.",
-        status: "In Progress",
-        createdAt: "2026-11-05T09:40:00Z"
-      },
-      {
-        id: "LL-REQ-7104",
-        requesterName: "Amit Shah",
-        patientName: "Hitesh Shah",
-        bloodGroup: "AB-",
-        hospitalName: "Civil Hospital",
-        hospitalCity: "Ahmedabad",
-        state: "Gujarat",
-        pinCode: "380016",
-        unitsRequired: 2,
-        requiredDate: "2026-11-04",
-        urgency: "Urgent",
-        contactNumber: "9825112244",
-        email: "amit.shah@example.com",
-        notes: "Rare blood group emergency for thalassemia major patient.",
-        status: "Fulfilled",
-        createdAt: "2026-11-03T11:20:00Z"
-      },
-      {
-        id: "LL-REQ-7105",
-        requesterName: "Naveen Reddy",
-        patientName: "Suma Reddy",
-        bloodGroup: "O+",
-        hospitalName: "KIMS Hospital, Secunderabad",
-        hospitalCity: "Hyderabad",
-        state: "Telangana",
-        pinCode: "500003",
-        unitsRequired: 2,
-        requiredDate: "2026-11-03",
-        urgency: "Routine",
-        contactNumber: "9989334455",
-        email: "naveen.reddy@example.com",
-        notes: "Maternity delivery planned. Arranging backup units.",
-        status: "Fulfilled",
-        createdAt: "2026-11-01T15:00:00Z"
-      },
-      {
-        id: "LL-REQ-7106",
-        requesterName: "Swati Sengupta",
-        patientName: "Debashis Sengupta",
-        bloodGroup: "A-",
-        hospitalName: "AMRI Hospital Dhakuria",
-        hospitalCity: "Kolkata",
-        state: "West Bengal",
-        pinCode: "700029",
-        unitsRequired: 1,
-        requiredDate: "2026-11-08",
-        urgency: "Routine",
-        contactNumber: "9830887766",
-        email: "swati.s@example.com",
-        notes: "Orthopedic hip replacement planned.",
-        status: "Pending",
-        createdAt: "2026-11-04T12:10:00Z"
-      }
-    ];
+    const donorId = user.uid;
+    const userRef = doc(db, "users", donorId);
+    const donorRef = doc(db, "donors", donorId);
 
-    const seedContactRequests = [
-      {
-        id: "LL-CON-501",
-        donorId: "LL-DNR-1002",
-        donorName: "Priya Sharma",
-        requesterName: "Sunil Kapoor",
-        patientName: "Aarav Kapoor",
-        hospitalName: "AIIMS New Delhi",
-        urgency: "Emergency",
-        requesterContact: "9810112233",
-        message: "Urgent O- / A+ compatible blood needed for ICU case.",
-        status: "Accepted",
-        createdAt: "2026-11-04T19:00:00Z"
-      },
-      {
-        id: "LL-CON-502",
-        donorId: "LL-DNR-1001",
-        donorName: "Rahul Verma",
-        requesterName: "Deepa Menon",
-        patientName: "Radha Menon",
-        hospitalName: "Tata Memorial Hospital",
-        urgency: "Urgent",
-        requesterContact: "9820556677",
-        message: "Requesting voluntary donation for upcoming surgery.",
-        status: "Pending",
-        createdAt: "2026-11-05T08:00:00Z"
-      },
-      {
-        id: "LL-CON-503",
-        donorId: "LL-DNR-1002",
-        donorName: "Priya Sharma",
-        requesterName: "Meenakshi Sundaram",
-        patientName: "Kavya Sundaram",
-        hospitalName: "Max Super Speciality Hospital, Saket",
-        urgency: "Urgent",
-        requesterContact: "9811998877",
-        message: "Urgent requirement for A+ replacement blood ahead of scheduled cardiac bypass surgery.",
-        status: "Pending",
-        createdAt: "2026-11-05T10:00:00Z"
+    try {
+      const [existingDonor, userSnapshot] = await Promise.all([getDoc(donorRef), getDoc(userRef)]);
+      if (existingDonor.exists() || (userSnapshot.exists() && userSnapshot.data().donorProfile)) {
+        throw new Error("A donor profile already exists for this account.");
       }
-    ];
 
-    const seedUsers = [
-      {
-        id: "USR-ADMIN-01",
-        name: "LifeLink Chief Administrator",
-        email: "admin@lifelink.org",
-        passwordHash: "Admin@1234",
-        role: "admin",
-        createdAt: "2026-01-01T00:00:00Z"
-      },
-      {
-        id: "USR-DONOR-01",
-        name: "Priya Sharma",
-        email: "priya.sharma@example.com",
-        passwordHash: "Donor@1234",
-        role: "donor",
-        donorId: "LL-DNR-1002",
-        createdAt: "2026-02-14T11:30:00Z"
-      },
-      {
-        id: "USR-DONOR-02",
-        name: "Rahul Verma",
-        email: "rahul.verma@example.com",
-        passwordHash: "Donor@1234",
-        role: "donor",
-        donorId: "LL-DNR-1001",
-        createdAt: "2026-01-10T10:00:00Z"
-      }
-    ];
+      const profile = {
+        donorId,
+        fullName: donorData.fullName.trim(),
+        age: Number(donorData.age),
+        gender: donorData.gender || "Prefer not to say",
+        bloodGroup: donorData.bloodGroup,
+        state: donorData.state,
+        city: donorData.city.trim(),
+        pinCode: donorData.pinCode.trim(),
+        contactNumber: donorData.contactNumber.trim(),
+        email: user.email,
+        lastDonationDate: donorData.lastDonationDate || "",
+        status: "Available",
+        consentStore: true,
+        consentPublicSearch: donorData.consentPublicSearch === true,
+        totalDonations: 0
+      };
+      const now = new Date().toISOString();
+      const batch = writeBatch(db);
+      batch.set(userRef, {
+        uid: donorId,
+        email: user.email,
+        displayName: profile.fullName,
+        donorProfile: profile,
+        ...(userSnapshot.exists() ? {} : { createdAt: serverTimestamp() }),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      batch.set(donorRef, {
+        displayName: normalizedName(profile.fullName),
+        bloodGroup: profile.bloodGroup,
+        state: profile.state,
+        city: profile.city,
+        pinCode: profile.consentPublicSearch ? profile.pinCode : "",
+        status: profile.status,
+        consentPublicSearch: profile.consentPublicSearch,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      await batch.commit();
+      await window.LifeLinkAuth.refreshUserProfile();
 
-    localStorage.setItem(this.storageKeys.DONORS, JSON.stringify(seedDonors));
-    localStorage.setItem(this.storageKeys.REQUESTS, JSON.stringify(seedBloodRequests));
-    localStorage.setItem(this.storageKeys.CONTACTS, JSON.stringify(seedContactRequests));
-    localStorage.setItem(this.storageKeys.USERS, JSON.stringify(seedUsers));
+      return {
+        id: donorId,
+        displayId: `LL-DNR-${donorId.slice(0, 8).toUpperCase()}`,
+        ...profile,
+        displayName: normalizedName(profile.fullName),
+        createdAt: now
+      };
+    } catch (error) {
+      console.error("Could not register donor:", error);
+      if (error.message === "A donor profile already exists for this account.") throw error;
+      throw new Error(getFirebaseErrorMessage(error, "Donor registration failed. Please try again."));
+    }
   }
 
-  // ==========================================
-  // DONOR MANAGEMENT METHODS
-  // ==========================================
-  getDonors(filters = {}) {
-    const donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
-    
-    return donors.filter(donor => {
-      // Must have consented to public display if searching
-      if (filters.onlyDiscoverable && !donor.consentPublicSearch) return false;
-      
-      if (filters.bloodGroup && filters.bloodGroup !== "ALL") {
-        if (donor.bloodGroup !== filters.bloodGroup) return false;
+  async updateDonor(id, updates) {
+    const user = this.currentUser();
+    const isOwner = !!user && user.id === id;
+    if (!isOwner && !this.isAdmin()) throw new Error("You are not allowed to update this donor profile.");
+    if (!isOwner && Object.keys(updates).some(key => key !== "status")) {
+      throw new Error("Administrators may only update donor availability from this screen.");
+    }
+
+    try {
+      const donor = await this.getDonorById(id);
+      if (!donor) throw new Error("Donor profile not found.");
+      const publicUpdates = { updatedAt: serverTimestamp() };
+      const privateUpdates = { ...donorPrivateProfile(donor), ...updates, donorId: id };
+      validateDonor(privateUpdates);
+      if (isOwner) {
+        if (updates.fullName) publicUpdates.displayName = normalizedName(updates.fullName);
+        for (const field of ["bloodGroup", "state", "city", "status", "consentPublicSearch"]) {
+          if (field in updates) publicUpdates[field] = updates[field];
+        }
+        if ("pinCode" in updates || "consentPublicSearch" in updates) {
+          publicUpdates.pinCode = privateUpdates.consentPublicSearch ? privateUpdates.pinCode : "";
+        }
+      } else if ("status" in updates) {
+        publicUpdates.status = updates.status;
       }
-      if (filters.state && filters.state !== "ALL") {
-        if (donor.state.toLowerCase() !== filters.state.toLowerCase()) return false;
+
+      const batch = writeBatch(db);
+      batch.update(doc(db, "donors", id), publicUpdates);
+      if (isOwner) {
+        batch.update(doc(db, "users", id), {
+          donorProfile: privateUpdates,
+          updatedAt: serverTimestamp()
+        });
       }
-      if (filters.city && filters.city.trim() !== "") {
-        if (!donor.city.toLowerCase().includes(filters.city.toLowerCase().trim())) return false;
-      }
-      if (filters.pinCode && filters.pinCode.trim() !== "") {
-        if (!donor.pinCode.includes(filters.pinCode.trim())) return false;
-      }
-      if (filters.availability && filters.availability !== "ALL") {
-        if (donor.status !== filters.availability) return false;
+      await batch.commit();
+      return { ...privateUpdates, id, ...publicUpdates, updatedAt: new Date().toISOString() };
+    } catch (error) {
+      console.error("Could not update donor:", error);
+      if (error.message === "Donor profile not found." || error.message.includes("not allowed")) throw error;
+      throw new Error(getFirebaseErrorMessage(error, "Donor profile could not be updated."));
+    }
+  }
+
+  async deleteDonor(id) {
+    if (!this.isAdmin() && this.currentUser()?.id !== id) {
+      throw new Error("You are not allowed to delete this donor profile.");
+    }
+
+    try {
+      const contacts = await getDocs(query(collection(db, "contactRequests"), where("donorId", "==", id)));
+      const refs = contacts.docs.map(contact => contact.ref);
+      refs.push(doc(db, "donors", id), doc(db, "users", id));
+      for (let start = 0; start < refs.length; start += 450) {
+        const batch = writeBatch(db);
+        refs.slice(start, start + 450).forEach(ref => batch.delete(ref));
+        await batch.commit();
       }
       return true;
-    });
-  }
-
-  getDonorById(id) {
-    const donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
-    return donors.find(d => d.id === id) || null;
-  }
-
-  createDonor(donorData) {
-    const donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
-    
-    // Check if email already registered
-    if (donors.some(d => d.email.toLowerCase() === donorData.email.toLowerCase())) {
-      throw new Error("A donor profile with this email address already exists.");
+    } catch (error) {
+      console.error("Could not delete donor profile:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Donor profile could not be deleted."));
     }
-
-    const uniqueId = "LL-DNR-" + Math.floor(1000 + Math.random() * 9000);
-    const newDonor = {
-      id: uniqueId,
-      fullName: donorData.fullName.trim(),
-      age: parseInt(donorData.age, 10),
-      gender: donorData.gender || "Prefer not to say",
-      bloodGroup: donorData.bloodGroup,
-      state: donorData.state,
-      city: donorData.city.trim(),
-      pinCode: donorData.pinCode.trim(),
-      contactNumber: donorData.contactNumber.trim(),
-      email: donorData.email.toLowerCase().trim(),
-      lastDonationDate: donorData.lastDonationDate || "",
-      status: donorData.status || "Available",
-      consentStore: !!donorData.consentStore,
-      consentPublicSearch: !!donorData.consentPublicSearch,
-      totalDonations: 0,
-      createdAt: new Date().toISOString()
-    };
-
-    donors.unshift(newDonor);
-    localStorage.setItem(this.storageKeys.DONORS, JSON.stringify(donors));
-
-    // Also register user account for login
-    if (donorData.password) {
-      this.registerUserAccount({
-        name: newDonor.fullName,
-        email: newDonor.email,
-        password: donorData.password,
-        role: "donor",
-        donorId: newDonor.id
-      });
-    }
-
-    return newDonor;
   }
 
-  updateDonor(id, updates) {
-    const donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
-    const index = donors.findIndex(d => d.id === id);
-    if (index === -1) throw new Error("Donor not found");
-
-    donors[index] = { ...donors[index], ...updates, updatedAt: new Date().toISOString() };
-    localStorage.setItem(this.storageKeys.DONORS, JSON.stringify(donors));
-    return donors[index];
+  async toggleDonorAvailability(id) {
+    const donor = await this.getDonorById(id);
+    if (!donor) throw new Error("Donor profile not found.");
+    const status = donor.status === "Available" ? "Cooldown" : "Available";
+    return this.updateDonor(id, { status });
   }
 
-  deleteDonor(id) {
-    let donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
-    const initialLen = donors.length;
-    donors = donors.filter(d => d.id !== id);
-    if (donors.length === initialLen) throw new Error("Donor not found");
-
-    localStorage.setItem(this.storageKeys.DONORS, JSON.stringify(donors));
-
-    // Also delete linked user and contact requests (GDPR Right to be Forgotten)
-    let users = JSON.parse(localStorage.getItem(this.storageKeys.USERS) || "[]");
-    users = users.filter(u => u.donorId !== id);
-    localStorage.setItem(this.storageKeys.USERS, JSON.stringify(users));
-
-    let contacts = JSON.parse(localStorage.getItem(this.storageKeys.CONTACTS) || "[]");
-    contacts = contacts.filter(c => c.donorId !== id);
-    localStorage.setItem(this.storageKeys.CONTACTS, JSON.stringify(contacts));
-
-    return true;
-  }
-
-  toggleDonorAvailability(id) {
-    const donor = this.getDonorById(id);
-    if (!donor) throw new Error("Donor not found");
-    const nextStatus = donor.status === "Available" ? "Cooldown" : "Available";
-    return this.updateDonor(id, { status: nextStatus });
-  }
-
-  logDonation(id, donationDate = null) {
-    const donor = this.getDonorById(id);
-    if (!donor) throw new Error("Donor not found");
-    const dateStr = donationDate || new Date().toISOString().split("T")[0];
+  async logDonation(id, donationDate = new Date().toISOString().slice(0, 10)) {
+    const donor = await this.getDonorById(id);
+    if (!donor) throw new Error("Donor profile not found.");
     return this.updateDonor(id, {
-      lastDonationDate: dateStr,
+      lastDonationDate: donationDate,
       status: "Cooldown",
       totalDonations: (donor.totalDonations || 0) + 1
     });
   }
 
-  // ==========================================
-  // BLOOD REQUEST METHODS
-  // ==========================================
-  getBloodRequests(filters = {}) {
-    const requests = JSON.parse(localStorage.getItem(this.storageKeys.REQUESTS) || "[]");
+  async recordCompletedDonation(contactId, donorId) {
+    if (this.currentUser()?.id !== donorId) throw new Error("Only the donor can record their donation.");
+    const [donor, contactSnapshot] = await Promise.all([
+      this.getDonorById(donorId),
+      getDoc(doc(db, "contactRequests", contactId))
+    ]);
+    if (!donor || !contactSnapshot.exists()) throw new Error("Donor or contact request not found.");
+    const contact = snapshotRecord(contactSnapshot);
+    if (contact.donorId !== donorId || contact.status !== "Accepted" || contact.requestType !== "donor") {
+      throw new Error("This contact request is not ready to be marked complete.");
+    }
 
-    return requests.filter(req => {
-      if (filters.status && filters.status !== "ALL") {
-        if (req.status !== filters.status) return false;
-      }
-      if (filters.urgency && filters.urgency !== "ALL") {
-        if (req.urgency !== filters.urgency) return false;
-      }
-      if (filters.bloodGroup && filters.bloodGroup !== "ALL") {
-        if (req.bloodGroup !== filters.bloodGroup) return false;
-      }
-      if (filters.city && filters.city.trim() !== "") {
-        if (!req.hospitalCity.toLowerCase().includes(filters.city.toLowerCase().trim())) return false;
-      }
-      return true;
+    const profile = {
+      ...donorPrivateProfile(donor),
+      lastDonationDate: new Date().toISOString().slice(0, 10),
+      status: "Cooldown",
+      totalDonations: (donor.totalDonations || 0) + 1
+    };
+    const batch = writeBatch(db);
+    batch.update(doc(db, "contactRequests", contactId), {
+      status: "Completed",
+      updatedAt: serverTimestamp()
     });
+    batch.update(doc(db, "users", donorId), {
+      donorProfile: profile,
+      updatedAt: serverTimestamp()
+    });
+    batch.update(doc(db, "donors", donorId), {
+      status: "Cooldown",
+      updatedAt: serverTimestamp()
+    });
+    await batch.commit();
+    return profile;
   }
 
-  getBloodRequestById(id) {
-    const requests = JSON.parse(localStorage.getItem(this.storageKeys.REQUESTS) || "[]");
-    return requests.find(r => r.id === id) || null;
-  }
+  async getBloodRequests(filters = {}, { includePrivate = false } = {}) {
+    try {
+      const snapshot = await getDocs(collection(db, "bloodRequests"));
+      let requests = snapshot.docs.map(snapshotRecord);
+      if (includePrivate) {
+        if (!this.isAdmin()) throw new Error("Only an administrator can access private request details.");
+        requests = await Promise.all(requests.map(async request => {
+          const privateSnapshot = await getDoc(doc(db, "bloodRequests", request.id, "private", "details"));
+          if (!privateSnapshot.exists()) return request;
+          const privateDetails = privateSnapshot.data();
+          for (const [key, value] of Object.entries(privateDetails)) {
+            if (value && typeof value.toDate === "function") privateDetails[key] = value.toDate().toISOString();
+          }
+          return { ...request, ...privateDetails };
+        }));
+      }
 
-  createBloodRequest(data) {
-    const requests = JSON.parse(localStorage.getItem(this.storageKeys.REQUESTS) || "[]");
-    const uniqueId = "LL-REQ-" + Math.floor(100000 + Math.random() * 900000);
-
-    const newRequest = {
-      id: uniqueId,
-      requesterName: data.requesterName.trim(),
-      patientName: (data.patientName || data.requesterName).trim(),
-      bloodGroup: data.bloodGroup,
-      hospitalName: data.hospitalName.trim(),
-      hospitalCity: data.hospitalCity.trim(),
-      state: data.state,
-      pinCode: data.pinCode.trim(),
-      unitsRequired: parseInt(data.unitsRequired, 10) || 1,
-      requiredDate: data.requiredDate,
-      urgency: data.urgency || "Routine",
-      contactNumber: data.contactNumber.trim(),
-      email: data.email.toLowerCase().trim(),
-      notes: data.notes ? data.notes.trim() : "",
-      status: "Pending",
-      createdAt: new Date().toISOString()
-    };
-
-    requests.unshift(newRequest);
-    localStorage.setItem(this.storageKeys.REQUESTS, JSON.stringify(requests));
-    return newRequest;
-  }
-
-  updateBloodRequestStatus(id, newStatus) {
-    const requests = JSON.parse(localStorage.getItem(this.storageKeys.REQUESTS) || "[]");
-    const index = requests.findIndex(r => r.id === id);
-    if (index === -1) throw new Error("Request not found");
-
-    requests[index].status = newStatus;
-    requests[index].updatedAt = new Date().toISOString();
-    localStorage.setItem(this.storageKeys.REQUESTS, JSON.stringify(requests));
-    return requests[index];
-  }
-
-  // ==========================================
-  // SAFE CONTACT RELAY METHODS
-  // ==========================================
-  getContactRequests(donorId = null) {
-    const contacts = JSON.parse(localStorage.getItem(this.storageKeys.CONTACTS) || "[]");
-    if (donorId) {
-      return contacts.filter(c => c.donorId === donorId);
+      return requests.filter(request => {
+        if (filters.status && filters.status !== "ALL" && request.status !== filters.status) return false;
+        if (filters.urgency && filters.urgency !== "ALL" && request.urgency !== filters.urgency) return false;
+        if (filters.bloodGroup && filters.bloodGroup !== "ALL" && request.bloodGroup !== filters.bloodGroup) return false;
+        if (filters.city && !request.hospitalCity.toLowerCase().includes(filters.city.trim().toLowerCase())) return false;
+        return true;
+      }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } catch (error) {
+      console.error("Could not load blood requests:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Blood requests could not be loaded."));
     }
-    return contacts;
   }
 
-  createContactRequest(data) {
-    const contacts = JSON.parse(localStorage.getItem(this.storageKeys.CONTACTS) || "[]");
-    const uniqueId = "LL-CON-" + Math.floor(1000 + Math.random() * 9000);
+  async getBloodRequestById(id) {
+    try {
+      const snapshot = await getDoc(doc(db, "bloodRequests", id));
+      return snapshot.exists() ? snapshotRecord(snapshot) : null;
+    } catch (error) {
+      console.error("Could not track blood request:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Request tracking could not reach Cloud Firestore."));
+    }
+  }
 
-    const newContact = {
-      id: uniqueId,
+  async createBloodRequest(data) {
+    validateBloodRequest(data);
+    try {
+      const submitRequest = httpsCallable(functions, "submitBloodRequest");
+      const result = await submitRequest(data);
+      return result.data;
+    } catch (error) {
+      console.error("Could not submit blood request:", error);
+      if (error.code === "functions/invalid-argument") throw new Error(error.message);
+      throw new Error(getFirebaseErrorMessage(error, "Blood request submission failed. Please try again."));
+    }
+  }
+
+  async updateBloodRequestStatus(id, newStatus) {
+    if (!this.isAdmin()) throw new Error("Only the authorized administrator can update request statuses.");
+    if (!VALID_REQUEST_STATUSES.has(newStatus)) throw new Error("Select a valid request status.");
+    try {
+      await updateDoc(doc(db, "bloodRequests", id), {
+        status: newStatus,
+        updatedAt: serverTimestamp()
+      });
+      return { id, status: newStatus, updatedAt: new Date().toISOString() };
+    } catch (error) {
+      console.error("Could not update request status:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Request status could not be updated."));
+    }
+  }
+
+  async getContactRequests(donorId = null) {
+    const user = this.currentUser();
+    if (donorId && (!user || (!this.isAdmin() && user.id !== donorId))) {
+      throw new Error("You are not allowed to read this donor's contact requests.");
+    }
+    if (!donorId && !this.isAdmin()) throw new Error("Only the administrator can list all contact requests.");
+
+    try {
+      const contactsQuery = donorId
+        ? query(collection(db, "contactRequests"), where("donorId", "==", donorId))
+        : query(collection(db, "contactRequests"));
+      const snapshot = await getDocs(contactsQuery);
+      return snapshot.docs.map(snapshotRecord)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } catch (error) {
+      console.error("Could not load contact requests:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Contact requests could not be loaded."));
+    }
+  }
+
+  async createContactRequest(data) {
+    if (!data.donorId) throw new Error("Select a donor before sending a request.");
+    if (data.consentToProcessContact !== true) {
+      throw new Error("Consent to process this contact request is required.");
+    }
+    if (!data.requesterName || !data.patientName || !data.hospitalName ||
+        data.requesterName.length > 100 || data.patientName.length > 100 || data.hospitalName.length > 150) {
+      throw new Error("Complete the required contact request fields.");
+    }
+    if (!/^[6-9]\d{9}$/.test((data.requesterContact || "").trim())) {
+      throw new Error("Enter a valid 10-digit Indian mobile number.");
+    }
+    if (!["Emergency", "Urgent", "Routine"].includes(data.urgency || "Urgent")) {
+      throw new Error("Select a valid urgency.");
+    }
+    if ((data.message || "").length > 1000) throw new Error("Your message must be 1,000 characters or fewer.");
+
+    const user = auth.currentUser;
+    const contact = {
+      requestType: "donor",
       donorId: data.donorId,
-      donorName: data.donorName,
+      requesterUid: user ? user.uid : null,
       requesterName: data.requesterName.trim(),
-      patientName: (data.patientName || data.requesterName).trim(),
+      patientName: data.patientName.trim(),
       hospitalName: data.hospitalName.trim(),
-      urgency: data.urgency || "Urgent",
       requesterContact: data.requesterContact.trim(),
-      message: data.message ? data.message.trim() : "Emergency blood donation request.",
+      urgency: data.urgency || "Urgent",
+      message: (data.message || "Emergency blood donation request.").trim(),
       status: "Pending",
-      createdAt: new Date().toISOString()
+      createdAt: serverTimestamp(),
+      consentToProcessContact: true,
+      consentedAt: serverTimestamp()
     };
 
-    contacts.unshift(newContact);
-    localStorage.setItem(this.storageKeys.CONTACTS, JSON.stringify(contacts));
-    return newContact;
-  }
-
-  updateContactRequestStatus(id, newStatus) {
-    const contacts = JSON.parse(localStorage.getItem(this.storageKeys.CONTACTS) || "[]");
-    const index = contacts.findIndex(c => c.id === id);
-    if (index === -1) throw new Error("Contact request not found");
-
-    contacts[index].status = newStatus;
-    localStorage.setItem(this.storageKeys.CONTACTS, JSON.stringify(contacts));
-    return contacts[index];
-  }
-
-  // ==========================================
-  // USER AUTHENTICATION ACCOUNTS
-  // ==========================================
-  registerUserAccount(accountData) {
-    const users = JSON.parse(localStorage.getItem(this.storageKeys.USERS) || "[]");
-    if (users.some(u => u.email.toLowerCase() === accountData.email.toLowerCase())) {
-      throw new Error("Account with this email already exists");
+    try {
+      const reference = await addDoc(collection(db, "contactRequests"), contact);
+      return { id: reference.id, ...contact, createdAt: new Date().toISOString() };
+    } catch (error) {
+      console.error("Could not send contact request:", error);
+      throw new Error(getFirebaseErrorMessage(error, "The donor request could not be sent."));
     }
+  }
 
-    const newUser = {
-      id: "USR-" + Math.random().toString(36).substring(2, 9).toUpperCase(),
-      name: accountData.name,
-      email: accountData.email.toLowerCase(),
-      passwordHash: accountData.password, // In full production, salt/hash on server
-      role: accountData.role || "donor",
-      donorId: accountData.donorId || null,
-      createdAt: new Date().toISOString()
+  async createVolunteerInterest(requestId) {
+    const user = auth.currentUser;
+    if (!user) throw new Error("Sign in before volunteering for a blood request.");
+    const donor = await this.getDonorById(user.uid);
+    if (!donor) throw new Error("Register a donor profile before volunteering.");
+    if (donor.status !== "Available") throw new Error("Your donor profile is not currently available.");
+    const request = await this.getBloodRequestById(requestId);
+    if (!request || request.status !== "Pending") throw new Error("This blood request is no longer accepting volunteers.");
+
+    const reference = doc(db, "contactRequests", `vol_${user.uid}_${requestId}`);
+    const existing = await getDoc(reference);
+    if (existing.exists()) throw new Error("You have already volunteered for this request.");
+
+    const record = {
+      requestType: "volunteer",
+      donorId: user.uid,
+      requesterUid: user.uid,
+      bloodRequestId: requestId,
+      requesterName: donor.fullName,
+      patientName: "",
+      hospitalName: request.hospitalName,
+      requesterContact: donor.contactNumber,
+      urgency: request.urgency,
+      message: `Volunteer interest for ${requestId}.`,
+      status: "Pending",
+      createdAt: serverTimestamp(),
+      consentToProcessContact: true,
+      consentedAt: serverTimestamp()
     };
-
-    users.push(newUser);
-    localStorage.setItem(this.storageKeys.USERS, JSON.stringify(users));
-    return newUser;
+    try {
+      await setDoc(reference, record);
+      return { id: reference.id, ...record, createdAt: new Date().toISOString() };
+    } catch (error) {
+      console.error("Could not record donor volunteer interest:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Your volunteer interest could not be recorded."));
+    }
   }
 
-  findUserByCredentials(email, password) {
-    const users = JSON.parse(localStorage.getItem(this.storageKeys.USERS) || "[]");
-    return users.find(u => u.email.toLowerCase() === email.toLowerCase().trim() && u.passwordHash === password) || null;
+  async updateContactRequestStatus(id, newStatus) {
+    if (!VALID_CONTACT_STATUSES.has(newStatus)) throw new Error("Select a valid contact request status.");
+    try {
+      await updateDoc(doc(db, "contactRequests", id), {
+        status: newStatus,
+        updatedAt: serverTimestamp()
+      });
+      return { id, status: newStatus };
+    } catch (error) {
+      console.error("Could not update contact request:", error);
+      throw new Error(getFirebaseErrorMessage(error, "Contact request status could not be updated."));
+    }
   }
 
-  // ==========================================
-  // REAL IMPACT STATISTICS CALCULATION
-  // ==========================================
-  getImpactStats() {
-    const donors = JSON.parse(localStorage.getItem(this.storageKeys.DONORS) || "[]");
-    const requests = JSON.parse(localStorage.getItem(this.storageKeys.REQUESTS) || "[]");
-
-    const activeDonors = donors.filter(d => d.status === "Available").length;
-    const fulfilledRequests = requests.filter(r => r.status === "Fulfilled").length;
-    const pendingRequests = requests.filter(r => r.status === "Pending" || r.status === "In Progress").length;
-
-    // Distinct cities
+  async getImpactStats() {
+    const donors = await this.getDonors({}, { includePrivate: this.isAdmin() });
+    const requests = await this.getBloodRequests();
     const citySet = new Set();
-    donors.forEach(d => { if (d.city) citySet.add(d.city.toLowerCase().trim()); });
-    requests.forEach(r => { if (r.hospitalCity) citySet.add(r.hospitalCity.toLowerCase().trim()); });
+    donors.forEach(donor => { if (donor.city) citySet.add(donor.city.toLowerCase().trim()); });
+    requests.forEach(request => { if (request.hospitalCity) citySet.add(request.hospitalCity.toLowerCase().trim()); });
 
     return {
       totalDonors: donors.length,
-      activeDonors: activeDonors,
+      activeDonors: donors.filter(donor => donor.status === "Available").length,
       totalRequests: requests.length,
-      fulfilledRequests: fulfilledRequests,
-      pendingRequests: pendingRequests,
+      fulfilledRequests: requests.filter(request => request.status === "Fulfilled").length,
+      pendingRequests: requests.filter(request => request.status === "Pending" || request.status === "In Progress").length,
       citiesCovered: citySet.size
     };
   }
-
-  /**
-   * Reset database back to default seed state (For viva demonstration testing)
-   */
-  resetToDefaultData() {
-    localStorage.removeItem(this.storageKeys.DONORS);
-    localStorage.removeItem(this.storageKeys.REQUESTS);
-    localStorage.removeItem(this.storageKeys.CONTACTS);
-    localStorage.removeItem(this.storageKeys.USERS);
-    this.seedInitialData();
-    return true;
-  }
 }
 
-// Global DB Singleton instance
 window.LifeLinkDB = new LifeLinkDatabase();
+
+export { LifeLinkDatabase };

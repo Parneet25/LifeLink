@@ -5,6 +5,8 @@
  * and interactive compatibility matrix renderer.
  */
 
+import { LIFELINK_CONFIG } from "./config.js";
+
 const BLOOD_COMPATIBILITY_DATA = {
   "O-": {
     name: "O Negative",
@@ -181,3 +183,5 @@ class BloodCompatibilityEngine {
 
 // Global Compatibility Singleton
 window.BloodCompatibility = new BloodCompatibilityEngine();
+
+export { BloodCompatibilityEngine };

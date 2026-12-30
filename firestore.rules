@@ -1,65 +1,226 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions for Role-Based Access Control (RBAC)
-    function isSignedIn() {
+    function signedIn() {
       return request.auth != null;
     }
 
+    function verifiedUser() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
     function isAdmin() {
-      return isSignedIn()
-        && request.auth.token.email == 'parneet250708@gmail.com'
-        && request.auth.token.email_verified == true;
+      return verifiedUser() && request.auth.token.admin == true;
     }
 
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return signedIn() && request.auth.uid == userId;
     }
 
-    // 1. Users collection: Auth accounts
+    function validBloodGroup(value) {
+      return value in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+    }
+
+    function validDonorProfile(profile, donorId) {
+      return profile is map
+        && profile.keys().hasOnly([
+          'donorId', 'fullName', 'age', 'gender', 'bloodGroup', 'state', 'city',
+          'pinCode', 'contactNumber', 'email', 'lastDonationDate', 'status',
+          'consentStore', 'consentPublicSearch', 'totalDonations'
+        ])
+        && profile.keys().hasAll([
+          'donorId', 'fullName', 'age', 'gender', 'bloodGroup', 'state', 'city',
+          'pinCode', 'contactNumber', 'email', 'lastDonationDate', 'status',
+          'consentStore', 'consentPublicSearch', 'totalDonations'
+        ])
+        && profile.donorId == donorId
+        && profile.fullName is string && profile.fullName.size() >= 3 && profile.fullName.size() <= 100
+        && profile.age is int && profile.age >= 18 && profile.age <= 65
+        && profile.gender is string && profile.gender.size() <= 40
+        && validBloodGroup(profile.bloodGroup)
+        && profile.state is string && profile.state.size() > 0 && profile.state.size() <= 80
+        && profile.city is string && profile.city.size() > 0 && profile.city.size() <= 100
+        && profile.pinCode is string && profile.pinCode.matches('^[1-9][0-9]{5}$')
+        && profile.contactNumber is string && profile.contactNumber.matches('^[6-9][0-9]{9}$')
+        && profile.email == request.auth.token.email
+        && profile.lastDonationDate is string
+        && (profile.lastDonationDate == '' || profile.lastDonationDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && profile.status in ['Available', 'Cooldown']
+        && profile.consentStore == true
+        && profile.consentPublicSearch is bool
+        && profile.totalDonations is int && profile.totalDonations >= 0;
+    }
+
+    function validUserDocument(userId) {
+      return request.resource.data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'donorProfile', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.updatedAt == request.time
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt is timestamp)
+        && (!('donorProfile' in request.resource.data)
+          || validDonorProfile(request.resource.data.donorProfile, userId));
+    }
+
+    function validPublicDonor(donorId) {
+      let data = request.resource.data;
+      let profile = getAfter(/databases/$(database)/documents/users/$(donorId)).data.donorProfile;
+      return data.keys().hasOnly([
+          'displayName', 'bloodGroup', 'state', 'city', 'pinCode', 'status',
+          'consentPublicSearch', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'displayName', 'bloodGroup', 'state', 'city', 'pinCode', 'status',
+          'consentPublicSearch', 'createdAt', 'updatedAt'
+        ])
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
+        && validBloodGroup(data.bloodGroup)
+        && data.state is string && data.state.size() > 0 && data.state.size() <= 80
+        && data.city is string && data.city.size() > 0 && data.city.size() <= 100
+        && data.pinCode is string
+        && (data.pinCode == '' || data.pinCode.matches('^[1-9][0-9]{5}$'))
+        && data.status in ['Available', 'Cooldown']
+        && data.consentPublicSearch is bool
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && profile.donorId == donorId
+        && profile.bloodGroup == data.bloodGroup
+        && profile.state == data.state
+        && profile.city == data.city
+        && profile.status == data.status
+        && profile.consentPublicSearch == data.consentPublicSearch
+        && data.pinCode == (profile.consentPublicSearch ? profile.pinCode : '');
+    }
+
+    function validContactRequest() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'requestType', 'donorId', 'requesterUid', 'requesterName', 'patientName',
+          'hospitalName', 'requesterContact', 'urgency', 'message', 'status',
+          'createdAt', 'bloodRequestId', 'consentToProcessContact', 'consentedAt'
+        ])
+        && data.requestType is string
+        && data.donorId is string
+        && data.requesterUid == (signedIn() ? request.auth.uid : null)
+        && data.requesterName is string && data.requesterName.size() > 0 && data.requesterName.size() <= 100
+        && data.patientName is string && data.patientName.size() <= 100
+        && data.hospitalName is string && data.hospitalName.size() > 0 && data.hospitalName.size() <= 150
+        && data.requesterContact is string && data.requesterContact.matches('^[6-9][0-9]{9}$')
+        && data.urgency in ['Emergency', 'Urgent', 'Routine']
+        && data.message is string && data.message.size() <= 1000
+        && data.status == 'Pending'
+        && data.createdAt == request.time
+        && data.consentToProcessContact == true
+        && data.consentedAt == request.time
+        && (
+          (data.requestType == 'donor'
+            && exists(/databases/$(database)/documents/donors/$(data.donorId))
+            && get(/databases/$(database)/documents/donors/$(data.donorId)).data.consentPublicSearch == true)
+          ||
+          (data.requestType == 'volunteer'
+            && verifiedUser()
+            && data.donorId == request.auth.uid
+            && data.requesterUid == request.auth.uid
+            && data.bloodRequestId is string
+            && exists(/databases/$(database)/documents/bloodRequests/$(data.bloodRequestId))
+            && get(/databases/$(database)/documents/bloodRequests/$(data.bloodRequestId)).data.status == 'Pending'
+            && exists(/databases/$(database)/documents/donors/$(data.donorId))
+            && get(/databases/$(database)/documents/donors/$(data.donorId)).data.status == 'Available')
+        );
+    }
+
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
-      allow create: if isSignedIn();
-      allow update, delete: if isOwner(userId) || isAdmin();
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if verifiedUser()
+        && isOwner(userId)
+        && validUserDocument(userId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if verifiedUser()
+        && isOwner(userId)
+        && validUserDocument(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email', 'displayName', 'donorProfile', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
-    // 2. Donors collection
     match /donors/{donorId} {
-      // Public can query only active donors who have explicitly consented
-      allow read: if resource.data.consentPublicSearch == true && resource.data.status == 'Available'
-                  || isAdmin() 
-                  || (isSignedIn() && request.auth.uid == resource.data.userId);
-      
-      // Registered users can create their own donor record
-      allow create: if request.resource.data.consentStore == true
-                    && request.resource.data.age >= 18 
-                    && request.resource.data.age <= 65;
-
-      // Only the donor themselves or an admin can update or delete
-      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.userId);
+      allow get, list: if isAdmin()
+        || isOwner(donorId)
+        || (resource.data.consentPublicSearch == true && resource.data.status in ['Available', 'Cooldown']);
+      allow create: if verifiedUser()
+        && isOwner(donorId)
+        && validPublicDonor(donorId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['Available', 'Cooldown']
+          && request.resource.data.updatedAt == request.time
+        || verifiedUser()
+          && isOwner(donorId)
+          && validPublicDonor(donorId)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'bloodGroup', 'state', 'city', 'pinCode', 'status',
+            'consentPublicSearch', 'updatedAt'
+          ]);
+      allow delete: if isOwner(donorId) || isAdmin();
     }
 
-    // 3. Blood Requests collection
     match /bloodRequests/{requestId} {
-      allow read: if true; // Publicly readable for emergency tracking
-      allow create: if request.resource.data.unitsRequired > 0 
-                    && request.resource.data.hospitalName.size() > 0;
-      allow update, delete: if isAdmin();
-    }
-
-    // 4. Contact Requests collection (Relay)
-    match /contactRequests/{contactId} {
-      // Requesters can create relay alerts
-      allow create: if request.resource.data.requesterContact.size() >= 10;
-      // Only the target donor or an admin can view and respond
-      allow read, update: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.donorUserId);
+      allow get, list: if true;
+      allow create: if false;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['Pending', 'In Progress', 'Fulfilled', 'Cancelled']
+        && request.resource.data.updatedAt == request.time;
       allow delete: if isAdmin();
+
+      match /private/{detailId} {
+        allow get: if isAdmin()
+          || (signedIn()
+            && (
+              ('ownerUid' in resource.data && resource.data.ownerUid == request.auth.uid)
+              || (!('ownerUid' in resource.data)
+                && get(/databases/$(database)/documents/bloodRequests/$(requestId)).data.createdByUid == request.auth.uid)
+            ));
+        allow list: if isAdmin();
+        allow create: if false;
+        allow update, delete: if isAdmin();
+      }
     }
 
-    // 5. Admin Users collection (Privileged)
-    match /adminUsers/{adminId} {
-      allow read, write: if isAdmin();
+    match /contactRequests/{contactId} {
+      allow get, list: if isAdmin()
+        || (signedIn()
+          && (resource.data.donorId == request.auth.uid || resource.data.requesterUid == request.auth.uid));
+      allow create: if validContactRequest();
+      allow update: if (isAdmin()
+          && request.resource.data.status in ['Pending', 'Accepted', 'Declined', 'Completed']
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+        || (signedIn()
+          && resource.data.requestType == 'donor'
+          && resource.data.donorId == request.auth.uid
+          && resource.data.status == 'Pending'
+          && request.resource.data.status in ['Accepted', 'Declined']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time)
+        || (signedIn()
+          && resource.data.requestType == 'donor'
+          && resource.data.donorId == request.auth.uid
+          && resource.data.status == 'Accepted'
+          && request.resource.data.status == 'Completed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time);
+      allow delete: if isAdmin()
+        || (signedIn()
+          && (resource.data.donorId == request.auth.uid || resource.data.requesterUid == request.auth.uid));
     }
   }
 }

@@ -5,6 +5,23 @@
  * dashboards, modal management, analytics charts, and toast alerts.
  */
 
+import { LIFELINK_CONFIG } from "./config.js";
+import "./auth.js";
+import "./compatibility.js";
+import "./db.js";
+import "./map.js";
+import { getFirebaseErrorMessage } from "./firebase-config.js";
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
 class LifeLinkApplication {
   constructor() {
     this.currentView = "home";
@@ -61,17 +78,17 @@ class LifeLinkApplication {
     }
 
     // Route Protection for Donor Dashboard
-    if (targetView === "donor-dashboard" && !window.LifeLinkAuth.isDonor() && !window.LifeLinkAuth.isAdmin()) {
+    if (targetView === "donor-dashboard" && !window.LifeLinkAuth.isAuthenticated()) {
       this.showToast("Sign In Required", "Please sign in to access your personal Donor Dashboard.", "info");
       this.openModal("login-modal");
       window.location.hash = "#home";
       return;
     }
 
-    this.switchPage(targetView);
+    this.switchPage(targetView).catch(error => this.showDatabaseError(error));
   }
 
-  switchPage(viewName) {
+  async switchPage(viewName) {
     this.currentView = viewName;
 
     // Toggle view sections
@@ -98,18 +115,18 @@ class LifeLinkApplication {
 
     // View-specific initializers
     if (viewName === "home") {
-      this.setupImpactCounters();
-      window.LifeLinkMap.init("home-donor-map-div");
-      window.LifeLinkMap.refresh();
+      const impactCounters = this.setupImpactCounters();
+      await window.LifeLinkMap.init("home-donor-map-div");
+      await impactCounters;
     } else if (viewName === "find-donors") {
-      this.renderDonorResults();
+      await this.renderDonorResults();
       if (this.donorListViewMode === "map") {
-        window.LifeLinkMap.refresh();
+        await window.LifeLinkMap.init("donor-map-div");
       }
     } else if (viewName === "admin-dashboard") {
-      this.renderAdminDashboard();
+      await this.renderAdminDashboard();
     } else if (viewName === "donor-dashboard") {
-      this.renderDonorDashboard();
+      await this.renderDonorDashboard();
     }
   }
 
@@ -135,14 +152,26 @@ class LifeLinkApplication {
   // ==========================================
   // IMPACT STATISTICS (CALCULATED LIVE)
   // ==========================================
-  setupImpactCounters() {
-    const stats = window.LifeLinkDB.getImpactStats();
-
-    this.animateCounter("stat-total-donors", stats.totalDonors);
-    this.animateCounter("stat-active-donors", stats.activeDonors);
-    this.animateCounter("stat-total-requests", stats.totalRequests);
-    this.animateCounter("stat-fulfilled-requests", stats.fulfilledRequests);
-    this.animateCounter("stat-cities-count", stats.citiesCovered);
+  async setupImpactCounters({ requestAlreadySubmitted = false } = {}) {
+    try {
+      const stats = await window.LifeLinkDB.getImpactStats();
+      this.animateCounter("stat-total-donors", stats.totalDonors);
+      this.animateCounter("stat-active-donors", stats.activeDonors);
+      this.animateCounter("stat-total-requests", stats.totalRequests);
+      this.animateCounter("stat-fulfilled-requests", stats.fulfilledRequests);
+      this.animateCounter("stat-cities-count", stats.citiesCovered);
+    } catch (error) {
+      if (requestAlreadySubmitted) {
+        console.error("Could not refresh impact statistics after request submission:", error);
+        this.showToast(
+          "Request Submitted",
+          "Your request was submitted successfully, but impact statistics could not be refreshed.",
+          "warning"
+        );
+      } else {
+        this.showDatabaseError(error);
+      }
+    }
   }
 
   animateCounter(elementId, targetNumber) {
@@ -254,7 +283,7 @@ class LifeLinkApplication {
     if (compatCheck) compatCheck.addEventListener("change", onFilterChange);
   }
 
-  switchDonorView(mode) {
+  async switchDonorView(mode) {
     this.donorListViewMode = mode;
     const listBtn = document.getElementById("btn-view-list");
     const mapBtn = document.getElementById("btn-view-map");
@@ -271,16 +300,26 @@ class LifeLinkApplication {
       listBtn.classList.remove("active");
       listContainer.style.display = "none";
       mapContainer.style.display = "block";
-      window.LifeLinkMap.init("donor-map-div");
-      window.LifeLinkMap.refresh();
+      try {
+        await window.LifeLinkMap.init("donor-map-div");
+        await window.LifeLinkMap.refresh();
+      } catch (error) {
+        this.showDatabaseError(error);
+      }
     }
   }
 
-  filterByCity(cityName) {
+  filterByCity(cityName, stateName = "") {
     const cityInput = document.getElementById("filter-city");
+    const stateFilter = document.getElementById("filter-state");
     if (cityInput) {
       cityInput.value = cityName;
     }
+    const stateOption = stateName && stateFilter
+      ? Array.from(stateFilter.options).find(option => option.value.toLowerCase() === stateName.toLowerCase())
+      : null;
+    if (stateFilter) stateFilter.value = stateOption ? stateOption.value : "ALL";
+    this.activeFilter.state = stateOption ? stateOption.value : stateName || "ALL";
     this.activeFilter.city = cityName;
     this.switchDonorView("list");
     this.renderDonorResults();
@@ -294,30 +333,52 @@ class LifeLinkApplication {
       return;
     }
 
-    const coords = window.LifeLinkMap.getCoordinatesForCity(city);
-    if (coords && window.LifeLinkMap.mapInstance) {
-      if (window.LifeLinkMap.isLeafletActive) {
-        window.LifeLinkMap.mapInstance.setView([coords.lat, coords.lng], 11, { animate: true });
-        this.showToast("Map Panned", `Centered map on ${city}.`, "info");
-      }
-    } else {
-      this.showToast("Location Not Found", `Could not find coordinates for "${city}". Try another major Indian city.`, "warning");
+    const [cityName, ...stateParts] = city.split(",");
+    const stateName = stateParts.join(",").trim();
+    const locationName = cityName.trim();
+    const coords = window.LifeLinkMap.getCoordinatesForCity(locationName, stateName || undefined);
+    if (!coords) {
+      const location = stateName ? `${locationName}, ${stateName}` : locationName;
+      this.showToast(
+        "Map Coordinates Unavailable",
+        `Could not find unambiguous coordinates for "${location}". If the city is in multiple states, enter "City, State". Donors remain searchable in List View.`,
+        "warning"
+      );
+      return;
     }
+
+    if (window.LifeLinkMap.isLeafletActive && window.LifeLinkMap.mapInstance) {
+      window.LifeLinkMap.mapInstance.setView([coords.lat, coords.lng], 11, { animate: true });
+    } else if (window.LifeLinkMap.isGoogleMapsActive && window.LifeLinkMap.mapInstance) {
+      window.LifeLinkMap.mapInstance.setCenter(coords);
+      window.LifeLinkMap.mapInstance.setZoom(11);
+    } else {
+      this.showToast("Map Unavailable", "The map is not ready yet. Donors remain searchable in List View.", "warning");
+      return;
+    }
+    this.showToast("Map Panned", `Centered map on ${locationName}${stateName ? `, ${stateName}` : ""}.`, "info");
   }
 
-  renderDonorResults() {
+  async renderDonorResults() {
     const container = document.getElementById("donors-list-container");
     const countBadge = document.getElementById("donors-found-count");
     if (!container) return;
 
     // Filter discoverable donors
-    let donors = window.LifeLinkDB.getDonors({
-      onlyDiscoverable: true,
-      state: this.activeFilter.state,
-      city: this.activeFilter.city,
-      pinCode: this.activeFilter.pinCode,
-      availability: this.activeFilter.availability
-    });
+    let donors;
+    try {
+      donors = await window.LifeLinkDB.getDonors({
+        onlyDiscoverable: true,
+        state: this.activeFilter.state,
+        city: this.activeFilter.city,
+        pinCode: this.activeFilter.pinCode,
+        availability: this.activeFilter.availability
+      });
+    } catch (error) {
+      container.innerHTML = `<div style="grid-column:1/-1;padding:2rem;text-align:center;">${escapeHTML(error.message)}</div>`;
+      this.showDatabaseError(error);
+      return;
+    }
 
     // Handle blood group & compatibility
     if (this.activeFilter.bloodGroup !== "ALL") {
@@ -356,13 +417,11 @@ class LifeLinkApplication {
 
     container.innerHTML = donors.map(donor => {
       // Privacy-safe masked display name (e.g. "Rahul V." or "Priya S.")
-      const nameParts = donor.fullName.split(" ");
-      const displayName = nameParts.length > 1 ? `${nameParts[0]} ${nameParts[nameParts.length - 1][0]}.` : donor.fullName;
+      const displayName = donor.fullName || donor.displayName || "LifeLink donor";
       
       const isAvailable = donor.status === "Available";
       const statusClass = isAvailable ? "status-available" : "status-cooldown";
       const statusText = isAvailable ? "Available to Donate" : "Cooldown Period";
-      const lastDonationDisplay = donor.lastDonationDate ? new Date(donor.lastDonationDate).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "First-time Donor";
 
       return `
         <div class="donor-card">
@@ -374,20 +433,20 @@ class LifeLinkApplication {
             </span>
           </div>
 
-          <h3 class="donor-name">${displayName}</h3>
+          <h3 class="donor-name">${escapeHTML(displayName)}</h3>
           <div class="donor-location">
             <i class="fa-solid fa-location-dot" style="color: var(--wine-primary);"></i>
-            ${donor.city}, ${donor.state}
+            ${escapeHTML(donor.city)}, ${escapeHTML(donor.state)}
           </div>
 
           <div class="donor-meta-row">
             <div class="meta-item">
-              <span class="meta-label">Total Donations</span>
-              <span class="meta-val">${donor.totalDonations || 0} times</span>
+              <span class="meta-label">Donor Details</span>
+              <span class="meta-val">Protected</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Last Given</span>
-              <span class="meta-val">${lastDonationDisplay}</span>
+              <span class="meta-label">Availability</span>
+              <span class="meta-val">${escapeHTML(statusText)}</span>
             </div>
             <div class="meta-item">
               <span class="meta-label">Privacy Shield</span>
@@ -395,13 +454,19 @@ class LifeLinkApplication {
             </div>
           </div>
 
-          <button class="btn btn-primary btn-contact-relay" 
-                  onclick="window.LifeLinkApp.openContactModal('${donor.id}', '${displayName}', '${donor.bloodGroup}', '${donor.city}')">
+          <button class="btn btn-primary btn-contact-relay" data-contact-donor-id="${escapeHTML(donor.id)}">
             <i class="fa-solid fa-paper-plane"></i> Send Blood Request
           </button>
         </div>
       `;
     }).join('');
+
+    container.querySelectorAll("[data-contact-donor-id]").forEach(button => {
+      button.addEventListener("click", () => {
+        const donor = donors.find(record => record.id === button.dataset.contactDonorId);
+        if (donor) this.openContactModal(donor.id, donor.fullName || donor.displayName, donor.bloodGroup, donor.city);
+      });
+    });
   }
 
   resetFilters() {
@@ -439,7 +504,7 @@ class LifeLinkApplication {
       <div style="background: #F8EDEF; border: 1px solid var(--blush-border); padding: 0.85rem 1rem; border-radius: 8px; margin-bottom: 1.25rem;">
         <strong style="color: #64152F;"><i class="fa-solid fa-lock"></i> Privacy-Protected Relay:</strong>
         <p style="margin: 0.25rem 0 0 0; font-size: 0.825rem; color: #777078;">
-          You are initiating contact with <strong>${displayName}</strong> (${bloodGroup} Donor in ${city}). 
+        You are initiating contact with <strong>${escapeHTML(displayName)}</strong> (${escapeHTML(bloodGroup)} Donor in ${escapeHTML(city)}).
           Your request will be delivered to the donor's personal dashboard without exposing their private telephone number or address.
         </p>
       </div>
@@ -448,7 +513,7 @@ class LifeLinkApplication {
     this.openModal("contact-relay-modal");
   }
 
-  submitContactRequest(event) {
+  async submitContactRequest(event) {
     event.preventDefault();
     const donorId = document.getElementById("contact-donor-id").value;
     const donorName = document.getElementById("contact-donor-name").value;
@@ -458,15 +523,20 @@ class LifeLinkApplication {
     const requesterContact = document.getElementById("contact-phone").value;
     const urgency = document.getElementById("contact-urgency").value;
     const message = document.getElementById("contact-notes").value;
+    const consentToProcessContact = document.getElementById("contact-consent").checked;
 
     // Validate Indian phone number
     if (!/^[6-9]\d{9}$/.test(requesterContact.trim())) {
       this.showToast("Invalid Contact Number", "Please provide a valid 10-digit Indian mobile number.", "error");
       return;
     }
+    if (!consentToProcessContact) {
+      this.showToast("Consent Required", "Consent is required to send this contact request.", "error");
+      return;
+    }
 
     try {
-      const contactRecord = window.LifeLinkDB.createContactRequest({
+      const contactRecord = await window.LifeLinkDB.createContactRequest({
         donorId,
         donorName,
         requesterName,
@@ -474,7 +544,8 @@ class LifeLinkApplication {
         hospitalName,
         requesterContact,
         urgency,
-        message
+        message,
+        consentToProcessContact
       });
 
       this.closeModal("contact-relay-modal");
@@ -498,11 +569,15 @@ class LifeLinkApplication {
     });
   }
 
-  handleDonorRegistration() {
+  async handleDonorRegistration() {
     const signedInUser = window.LifeLinkAuth.getCurrentUser();
-    if (window.LifeLinkFirebase.isCloudActive && !signedInUser) {
-      this.showToast("Sign-In Required", "Sign in with Google before registering a donor profile.", "info");
+    if (!signedInUser) {
+      this.showToast("Sign-In Required", "Sign in or create an account before registering a donor profile.", "info");
       this.openModal("login-modal");
+      return;
+    }
+    if (!signedInUser.emailVerified) {
+      this.showToast("Verify Your Email", "Verify your email address before creating a donor profile.", "info");
       return;
     }
 
@@ -554,7 +629,7 @@ class LifeLinkApplication {
     }
 
     try {
-      const newDonor = window.LifeLinkDB.createDonor({
+      const newDonor = await window.LifeLinkDB.createDonor({
         fullName,
         age,
         gender,
@@ -571,7 +646,7 @@ class LifeLinkApplication {
       });
 
       // Show Success Modal
-      document.getElementById("registered-donor-id-display").textContent = newDonor.id;
+      document.getElementById("registered-donor-id-display").textContent = newDonor.displayId;
       document.getElementById("registered-donor-name-display").textContent = newDonor.fullName;
       document.getElementById("registered-donor-bg-display").textContent = newDonor.bloodGroup;
       
@@ -580,7 +655,8 @@ class LifeLinkApplication {
       if (signedInUser) {
         document.getElementById("reg-email").value = signedInUser.email;
       }
-      this.setupImpactCounters();
+      await this.setupImpactCounters();
+      await this.renderDonorResults();
     } catch (err) {
       this.showToast("Registration Failed", err.message, "error");
     }
@@ -593,13 +669,29 @@ class LifeLinkApplication {
     const form = document.getElementById("blood-request-form");
     if (!form) return;
 
+    const newSubmissionKey = () => window.crypto.randomUUID();
+    form.dataset.idempotencyKey = newSubmissionKey();
+    let submissionPending = false;
+    const rotateSubmissionKey = () => {
+      form.dataset.idempotencyKey = newSubmissionKey();
+    };
+    form.addEventListener("input", rotateSubmissionKey);
+    form.addEventListener("change", rotateSubmissionKey);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      this.handleBloodRequestSubmission();
+      if (submissionPending) return;
+      submissionPending = true;
+      const submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
+      if (submitButton) submitButton.disabled = true;
+      this.handleBloodRequestSubmission()
+        .finally(() => {
+          submissionPending = false;
+          if (submitButton) submitButton.disabled = false;
+        });
     });
   }
 
-  handleBloodRequestSubmission() {
+  async handleBloodRequestSubmission() {
     const requesterName = document.getElementById("req-name").value.trim();
     const patientName = document.getElementById("req-patient-name").value.trim();
     const bloodGroup = document.getElementById("req-blood-group").value;
@@ -614,6 +706,7 @@ class LifeLinkApplication {
     const email = document.getElementById("req-email").value.trim();
     const notes = document.getElementById("req-notes").value.trim();
     const consent = document.getElementById("req-consent").checked;
+    const form = document.getElementById("blood-request-form");
 
     if (!requesterName || !hospitalName || !hospitalCity || !bloodGroup) {
       this.showToast("Missing Fields", "Please complete all mandatory blood request fields.", "error");
@@ -629,7 +722,7 @@ class LifeLinkApplication {
     }
 
     try {
-      const newRequest = window.LifeLinkDB.createBloodRequest({
+      const newRequest = await window.LifeLinkDB.createBloodRequest({
         requesterName,
         patientName: patientName || requesterName,
         bloodGroup,
@@ -642,7 +735,9 @@ class LifeLinkApplication {
         urgency,
         contactNumber,
         email,
-        notes
+        notes,
+        consentToProcessRequest: consent,
+        idempotencyKey: form.dataset.idempotencyKey
       });
 
       // Show Confirmation Modal
@@ -651,22 +746,30 @@ class LifeLinkApplication {
       document.getElementById("confirmed-bg-display").textContent = `${newRequest.bloodGroup} (${newRequest.unitsRequired} Units)`;
       
       this.openModal("request-success-modal");
-      document.getElementById("blood-request-form").reset();
-      this.setupImpactCounters();
+      form.reset();
+      form.dataset.idempotencyKey = window.crypto.randomUUID();
+      await this.setupImpactCounters({ requestAlreadySubmitted: true });
     } catch (err) {
       this.showToast("Request Error", err.message, "error");
     }
   }
 
-  trackRequestById(reqId) {
+  async trackRequestById(reqId) {
     const id = reqId || document.getElementById("track-request-input").value.trim();
     if (!id) {
       this.showToast("Input Required", "Please enter a valid Request Tracking ID (e.g., LL-REQ-7101).", "error");
       return;
     }
 
-    const request = window.LifeLinkDB.getBloodRequestById(id);
     const resultBox = document.getElementById("track-request-results");
+    let request;
+    try {
+      request = await window.LifeLinkDB.getBloodRequestById(id);
+    } catch (error) {
+      this.showDatabaseError(error);
+      if (resultBox) resultBox.textContent = error.message;
+      return;
+    }
 
     if (!request) {
       resultBox.innerHTML = `
@@ -689,23 +792,21 @@ class LifeLinkApplication {
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--blush-border); padding-bottom: 0.75rem;">
           <div>
             <span style="font-size: 0.75rem; color: #777078; text-transform: uppercase; font-weight: 700;">REQUEST ID</span>
-            <h3 style="margin: 0; color: #3D0B1D;">${request.id}</h3>
+            <h3 style="margin: 0; color: #3D0B1D;">${escapeHTML(request.id)}</h3>
           </div>
           <span style="background: ${statusColor}15; color: ${statusColor}; border: 1px solid ${statusColor}40; padding: 0.35rem 0.85rem; border-radius: var(--radius-full); font-weight: 700; font-size: 0.85rem;">
-            ${request.status}
+            ${escapeHTML(request.status)}
           </span>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem; margin-bottom: 1.25rem;">
-          <div><strong>Patient Name:</strong> ${request.patientName}</div>
-          <div><strong>Blood Group:</strong> <span style="color: #64152F; font-weight: 800;">${request.bloodGroup}</span> (${request.unitsRequired} Units)</div>
-          <div><strong>Hospital:</strong> ${request.hospitalName}, ${request.hospitalCity}</div>
-          <div><strong>Urgency:</strong> <span style="color: ${urgencyColor}; font-weight: 700;">${request.urgency}</span></div>
-          <div><strong>Required Date:</strong> ${request.requiredDate}</div>
-          <div><strong>Submitted:</strong> ${new Date(request.createdAt).toLocaleDateString("en-IN")}</div>
+          <div><strong>Blood Group:</strong> <span style="color: #64152F; font-weight: 800;">${escapeHTML(request.bloodGroup)}</span> (${escapeHTML(request.unitsRequired)} Units)</div>
+          <div><strong>Hospital:</strong> ${escapeHTML(request.hospitalName)}, ${escapeHTML(request.hospitalCity)}</div>
+          <div><strong>Urgency:</strong> <span style="color: ${urgencyColor}; font-weight: 700;">${escapeHTML(request.urgency)}</span></div>
+          <div><strong>Required Date:</strong> ${escapeHTML(request.requiredDate)}</div>
+          <div><strong>Submitted:</strong> ${escapeHTML(new Date(request.createdAt).toLocaleDateString("en-IN"))}</div>
         </div>
 
-        ${request.notes ? `<div style="background: #F8EDEF; padding: 0.75rem; border-radius: 6px; font-size: 0.825rem; color: #555;"><strong>Clinical Notes:</strong> ${request.notes}</div>` : ''}
       </div>
     `;
   }
@@ -713,43 +814,56 @@ class LifeLinkApplication {
   // ==========================================
   // ADMIN DASHBOARD
   // ==========================================
-  renderAdminDashboard() {
+  async renderAdminDashboard() {
     if (!window.LifeLinkAuth.isAdmin()) return;
 
-    const stats = window.LifeLinkDB.getImpactStats();
-    const setSafe = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = val;
-    };
+    try {
+      const stats = await window.LifeLinkDB.getImpactStats();
+      const setSafe = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
 
-    setSafe("admin-metric-total-donors", stats.totalDonors);
-    setSafe("admin-metric-active-donors", stats.activeDonors);
-    setSafe("admin-metric-total-requests", stats.totalRequests);
-    setSafe("admin-metric-pending-requests", stats.pendingRequests);
-    setSafe("admin-metric-fulfilled-requests", stats.fulfilledRequests);
-    setSafe("admin-metric-cities", stats.citiesCovered);
+      setSafe("admin-metric-total-donors", stats.totalDonors);
+      setSafe("admin-metric-active-donors", stats.activeDonors);
+      setSafe("admin-metric-total-requests", stats.totalRequests);
+      setSafe("admin-metric-pending-requests", stats.pendingRequests);
+      setSafe("admin-metric-fulfilled-requests", stats.fulfilledRequests);
+      setSafe("admin-metric-cities", stats.citiesCovered);
 
-    this.renderAdminDonorsTable();
-    this.renderAdminRequestsTable();
-    this.renderAdminCharts();
+      await Promise.all([
+        this.renderAdminDonorsTable(),
+        this.renderAdminRequestsTable(),
+        this.renderAdminCharts()
+      ]);
+    } catch (error) {
+      this.showDatabaseError(error);
+    }
   }
 
-  renderAdminDonorsTable() {
+  async renderAdminDonorsTable() {
     const tableBody = document.getElementById("admin-donors-table-body");
     if (!tableBody) return;
 
     const searchVal = (document.getElementById("admin-donor-search")?.value || "").toLowerCase();
     const bgFilter = document.getElementById("admin-donor-bg-filter")?.value || "ALL";
 
-    let donors = window.LifeLinkDB.getDonors();
+    let donors;
+    try {
+      donors = await window.LifeLinkDB.getDonors({}, { includePrivate: true });
+    } catch (error) {
+      tableBody.innerHTML = `<tr><td colspan="7">${escapeHTML(error.message)}</td></tr>`;
+      this.showDatabaseError(error);
+      return;
+    }
     if (bgFilter !== "ALL") {
       donors = donors.filter(d => d.bloodGroup === bgFilter);
     }
     if (searchVal) {
       donors = donors.filter(d => 
-        d.fullName.toLowerCase().includes(searchVal) ||
-        d.city.toLowerCase().includes(searchVal) ||
-        d.contactNumber.includes(searchVal) ||
+        (d.fullName || "").toLowerCase().includes(searchVal) ||
+        (d.city || "").toLowerCase().includes(searchVal) ||
+        (d.contactNumber || "").includes(searchVal) ||
         d.id.toLowerCase().includes(searchVal)
       );
     }
@@ -763,25 +877,23 @@ class LifeLinkApplication {
       const isAvailable = d.status === "Available";
       return `
         <tr>
-          <td><strong>${d.id}</strong></td>
-          <td>${d.fullName} (${d.age}y, ${d.gender})</td>
-          <td><span style="background: #F8EDEF; color: #64152F; font-weight: 800; padding: 2px 8px; border-radius: 4px;">${d.bloodGroup}</span></td>
-          <td>${d.city}, ${d.state}</td>
-          <td>${d.contactNumber}</td>
+          <td><strong>${escapeHTML(d.displayId || d.id)}</strong></td>
+          <td>${escapeHTML(d.fullName)} (${escapeHTML(d.age)}y, ${escapeHTML(d.gender)})</td>
+          <td><span style="background: #F8EDEF; color: #64152F; font-weight: 800; padding: 2px 8px; border-radius: 4px;">${escapeHTML(d.bloodGroup)}</span></td>
+          <td>${escapeHTML(d.city)}, ${escapeHTML(d.state)}</td>
+          <td>${escapeHTML(d.contactNumber)}</td>
           <td>
             <span class="donor-status-pill ${isAvailable ? 'status-available' : 'status-cooldown'}">
-              ${d.status}
+              ${escapeHTML(d.status)}
             </span>
           </td>
           <td>
             <div style="display: flex; gap: 0.5rem;">
-              <button class="btn btn-sm ${isAvailable ? 'btn-secondary' : 'btn-success'}" 
-                      onclick="window.LifeLinkApp.adminToggleDonorStatus('${d.id}')" 
+              <button class="btn btn-sm ${isAvailable ? 'btn-secondary' : 'btn-success'}" data-admin-toggle-donor="${escapeHTML(d.id)}"
                       title="Toggle Active Status">
                 <i class="fa-solid ${isAvailable ? 'fa-pause' : 'fa-play'}"></i>
               </button>
-              <button class="btn btn-sm btn-outline" 
-                      onclick="window.LifeLinkApp.adminDeleteDonor('${d.id}', '${d.fullName}')" 
+              <button class="btn btn-sm btn-outline" data-admin-delete-donor="${escapeHTML(d.id)}"
                       style="color: var(--emergency); border-color: var(--emergency);" 
                       title="Delete Donor (GDPR Compliant)">
                 <i class="fa-solid fa-trash"></i>
@@ -791,29 +903,52 @@ class LifeLinkApplication {
         </tr>
       `;
     }).join('');
+
+    tableBody.querySelectorAll("[data-admin-toggle-donor]").forEach(button => {
+      button.addEventListener("click", () => this.adminToggleDonorStatus(button.dataset.adminToggleDonor));
+    });
+    tableBody.querySelectorAll("[data-admin-delete-donor]").forEach(button => {
+      button.addEventListener("click", () => {
+        const donor = donors.find(record => record.id === button.dataset.adminDeleteDonor);
+        if (donor) this.adminDeleteDonor(donor.id, donor.fullName);
+      });
+    });
   }
 
-  adminToggleDonorStatus(donorId) {
-    window.LifeLinkDB.toggleDonorAvailability(donorId);
-    this.showToast("Status Updated", `Donor ${donorId} availability has been toggled.`, "info");
-    this.renderAdminDonorsTable();
-    this.setupImpactCounters();
-  }
-
-  adminDeleteDonor(donorId, donorName) {
-    if (confirm(`Are you sure you want to permanently remove donor ${donorName} (${donorId})? This action respects the Right to be Forgotten and deletes all personal data.`)) {
-      window.LifeLinkDB.deleteDonor(donorId);
-      this.showToast("Record Deleted", `Donor profile and data permanently removed.`, "success");
-      this.renderAdminDonorsTable();
-      this.setupImpactCounters();
+  async adminToggleDonorStatus(donorId) {
+    try {
+      await window.LifeLinkDB.toggleDonorAvailability(donorId);
+      this.showToast("Status Updated", "Donor availability has been updated.", "success");
+      await Promise.all([this.renderAdminDonorsTable(), this.setupImpactCounters()]);
+    } catch (error) {
+      this.showDatabaseError(error);
     }
   }
 
-  renderAdminRequestsTable() {
+  async adminDeleteDonor(donorId, donorName) {
+    if (confirm(`Are you sure you want to permanently remove donor ${donorName} (${donorId})? This action respects the Right to be Forgotten and deletes all personal data.`)) {
+      try {
+        await window.LifeLinkDB.deleteDonor(donorId);
+        this.showToast("Record Deleted", "Donor profile and personal data removed.", "success");
+        await Promise.all([this.renderAdminDonorsTable(), this.setupImpactCounters()]);
+      } catch (error) {
+        this.showDatabaseError(error);
+      }
+    }
+  }
+
+  async renderAdminRequestsTable() {
     const tableBody = document.getElementById("admin-requests-table-body");
     if (!tableBody) return;
 
-    const requests = window.LifeLinkDB.getBloodRequests();
+    let requests;
+    try {
+      requests = await window.LifeLinkDB.getBloodRequests({}, { includePrivate: true });
+    } catch (error) {
+      tableBody.innerHTML = `<tr><td colspan="7">${escapeHTML(error.message)}</td></tr>`;
+      this.showDatabaseError(error);
+      return;
+    }
     if (requests.length === 0) {
       tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: #777;">No blood requests recorded yet.</td></tr>`;
       return;
@@ -828,38 +963,47 @@ class LifeLinkApplication {
 
       return `
         <tr>
-          <td><strong>${r.id}</strong></td>
-          <td>${r.patientName}</td>
-          <td><span style="background: #64152F; color: #FFF; font-weight: 800; padding: 2px 8px; border-radius: 4px;">${r.bloodGroup}</span> (${r.unitsRequired} U)</td>
-          <td>${r.hospitalName}, ${r.hospitalCity}</td>
+          <td><strong>${escapeHTML(r.id)}</strong></td>
+          <td>${escapeHTML(r.patientName)}</td>
+          <td><span style="background: #64152F; color: #FFF; font-weight: 800; padding: 2px 8px; border-radius: 4px;">${escapeHTML(r.bloodGroup)}</span> (${escapeHTML(r.unitsRequired)} U)</td>
+          <td>${escapeHTML(r.hospitalName)}, ${escapeHTML(r.hospitalCity)}</td>
           <td>${urgencyBadge}</td>
           <td>
-            <select class="form-control" style="padding: 0.35rem 0.5rem; font-size: 0.8rem;" 
-                    onchange="window.LifeLinkApp.adminUpdateRequestStatus('${r.id}', this.value)">
+            <select class="form-control" data-admin-request-status="${escapeHTML(r.id)}" style="padding: 0.35rem 0.5rem; font-size: 0.8rem;">
               <option value="Pending" ${r.status === 'Pending' ? 'selected' : ''}>Pending</option>
               <option value="In Progress" ${r.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
               <option value="Fulfilled" ${r.status === 'Fulfilled' ? 'selected' : ''}>Fulfilled</option>
               <option value="Cancelled" ${r.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
             </select>
           </td>
-          <td>${new Date(r.createdAt).toLocaleDateString("en-IN")}</td>
+          <td>${escapeHTML(new Date(r.createdAt).toLocaleDateString("en-IN"))}</td>
         </tr>
       `;
     }).join('');
+
+    tableBody.querySelectorAll("[data-admin-request-status]").forEach(select => {
+      select.addEventListener("change", () => this.adminUpdateRequestStatus(select.dataset.adminRequestStatus, select.value));
+    });
   }
 
-  adminUpdateRequestStatus(requestId, newStatus) {
-    window.LifeLinkDB.updateBloodRequestStatus(requestId, newStatus);
-    this.showToast("Status Updated", `Request ${requestId} status marked as ${newStatus}.`, "success");
-    this.renderAdminDashboard();
-    this.setupImpactCounters();
+  async adminUpdateRequestStatus(requestId, newStatus) {
+    try {
+      await window.LifeLinkDB.updateBloodRequestStatus(requestId, newStatus);
+      this.showToast("Status Updated", `Request status marked as ${newStatus}.`, "success");
+      await Promise.all([this.renderAdminDashboard(), this.setupImpactCounters()]);
+    } catch (error) {
+      this.showDatabaseError(error);
+      await this.renderAdminRequestsTable();
+    }
   }
 
-  renderAdminCharts() {
+  async renderAdminCharts() {
     if (typeof Chart === "undefined") return;
 
-    const donors = window.LifeLinkDB.getDonors();
-    const requests = window.LifeLinkDB.getBloodRequests();
+    const [donors, requests] = await Promise.all([
+      window.LifeLinkDB.getDonors({}, { includePrivate: true }),
+      window.LifeLinkDB.getBloodRequests()
+    ]);
 
     // 1. Donors by Blood Group Chart
     const bgCounts = {};
@@ -947,22 +1091,26 @@ class LifeLinkApplication {
   // ==========================================
   // DONOR DASHBOARD
   // ==========================================
-  renderDonorDashboard() {
+  async renderDonorDashboard() {
     const user = window.LifeLinkAuth.getCurrentUser();
     if (!user) return;
 
-    const donor = (user.donorId && window.LifeLinkDB.getDonorById(user.donorId))
-      || window.LifeLinkDB.getDonors().find(record => record.email.toLowerCase() === user.email.toLowerCase());
+    let donor;
+    try {
+      donor = await window.LifeLinkDB.getDonorById(user.id);
+    } catch (error) {
+      this.showDatabaseError(error);
+      return;
+    }
     if (!donor) {
       this.showToast("Donor Profile Needed", "Register as a donor before opening your donor dashboard.", "info");
       window.location.hash = "#register";
       return;
     }
-    user.donorId = donor.id;
 
     // Welcome Info
     document.getElementById("donor-dash-greeting").textContent = `Welcome back, ${donor.fullName}!`;
-    document.getElementById("donor-dash-id").textContent = donor.id;
+    document.getElementById("donor-dash-id").textContent = donor.displayId;
     document.getElementById("donor-dash-bg").textContent = donor.bloodGroup;
     document.getElementById("donor-dash-city").textContent = `${donor.city}, ${donor.state}`;
     document.getElementById("donor-dash-total").textContent = `${donor.totalDonations || 0} Donations`;
@@ -979,10 +1127,18 @@ class LifeLinkApplication {
 
     if (toggleSwitch) {
       toggleSwitch.checked = isAvail;
-      toggleSwitch.onchange = () => {
-        window.LifeLinkDB.toggleDonorAvailability(donor.id);
-        this.showToast("Availability Changed", `Your donor visibility is now ${toggleSwitch.checked ? 'Active' : 'Paused'}.`, "info");
-        this.renderDonorDashboard();
+      toggleSwitch.onchange = async () => {
+        toggleSwitch.disabled = true;
+        try {
+          await window.LifeLinkDB.toggleDonorAvailability(donor.id);
+          this.showToast("Availability Changed", `Your donor visibility is now ${toggleSwitch.checked ? "Active" : "Paused"}.`, "success");
+          await this.renderDonorDashboard();
+        } catch (error) {
+          toggleSwitch.checked = isAvail;
+          this.showDatabaseError(error);
+        } finally {
+          toggleSwitch.disabled = false;
+        }
       };
     }
     if (toggleLabel) {
@@ -994,62 +1150,78 @@ class LifeLinkApplication {
     this.calculateCooldown(donor);
 
     // Incoming Contact Requests Inbox
-    this.renderDonorInquiries(donor.id);
+    await this.renderDonorInquiries(donor.id);
 
     // Matching Hospital Appeals
-    this.renderDonorMatchingHospitalAppeals(donor);
+    await this.renderDonorMatchingHospitalAppeals(donor);
   }
 
-  donorApproveRequest(requestId, patientName) {
-    window.LifeLinkDB.updateContactRequestStatus(requestId, "Accepted");
-    this.showToast("Request Approved!", `You have accepted to coordinate blood donation for ${patientName}. The requester has been notified.`, "success");
-    const user = window.LifeLinkAuth.getCurrentUser();
-    if (user && user.donorId) {
-      this.renderDonorInquiries(user.donorId);
+  async donorApproveRequest(requestId, patientName) {
+    try {
+      await window.LifeLinkDB.updateContactRequestStatus(requestId, "Accepted");
+      this.showToast("Request Approved!", `You have accepted to coordinate blood donation for ${patientName}.`, "success");
+      const user = window.LifeLinkAuth.getCurrentUser();
+      if (user && user.donorId) await this.renderDonorInquiries(user.donorId);
+    } catch (error) {
+      this.showDatabaseError(error);
     }
   }
 
-  donorDeclineRequest(requestId) {
+  async donorDeclineRequest(requestId) {
     if (confirm("Decline this blood donation appeal? The patient's attendant will be informed to look for other donors.")) {
-      window.LifeLinkDB.updateContactRequestStatus(requestId, "Declined");
-      this.showToast("Request Declined", "You have declined this request.", "info");
-      const user = window.LifeLinkAuth.getCurrentUser();
-      if (user && user.donorId) {
-        this.renderDonorInquiries(user.donorId);
+      try {
+        await window.LifeLinkDB.updateContactRequestStatus(requestId, "Declined");
+        this.showToast("Request Declined", "You have declined this request.", "info");
+        const user = window.LifeLinkAuth.getCurrentUser();
+        if (user && user.donorId) await this.renderDonorInquiries(user.donorId);
+      } catch (error) {
+        this.showDatabaseError(error);
       }
     }
   }
 
-  donorCompleteDonation(requestId, patientName) {
+  async donorCompleteDonation(requestId, patientName) {
     const user = window.LifeLinkAuth.getCurrentUser();
     if (!user || !user.donorId) return;
 
     if (confirm(`Did you complete your blood donation at the hospital for ${patientName}? This will log the donation in your record and reset your 90-day cooldown timer.`)) {
-      window.LifeLinkDB.updateContactRequestStatus(requestId, "Completed");
-      window.LifeLinkDB.logDonation(user.donorId);
-      this.showToast("Donation Completed!", "Heroic effort! Your donation history and medical cooldown interval have been updated.", "success");
-      this.renderDonorDashboard();
-      this.setupImpactCounters();
+      try {
+        await window.LifeLinkDB.recordCompletedDonation(requestId, user.donorId);
+        this.showToast("Donation Completed!", "Your donation history and cooldown interval have been updated.", "success");
+        await Promise.all([this.renderDonorDashboard(), this.setupImpactCounters()]);
+      } catch (error) {
+        this.showDatabaseError(error);
+      }
     }
   }
 
-  donorVolunteerForHospitalRequest(requestId, hospitalName) {
+  async donorVolunteerForHospitalRequest(requestId, hospitalName) {
     const user = window.LifeLinkAuth.getCurrentUser();
     if (!user) return;
 
-    if (confirm(`Volunteer to donate for blood request ${requestId} at ${hospitalName}?`)) {
-      window.LifeLinkDB.updateBloodRequestStatus(requestId, "In Progress");
-      this.showToast("Volunteered Successfully!", `You have volunteered for request ${requestId} at ${hospitalName}. The hospital ward has been updated.`, "success");
-      this.renderDonorDashboard();
-      this.setupImpactCounters();
+    if (confirm(`Volunteer to donate for blood request ${requestId} at ${hospitalName}? By continuing, you consent to sharing your donor contact details for this request.`)) {
+      try {
+        await window.LifeLinkDB.createVolunteerInterest(requestId);
+        this.showToast("Volunteer Interest Sent", `Your interest in request ${requestId} was recorded for administrator follow-up.`, "success");
+        await this.renderDonorDashboard();
+      } catch (error) {
+        this.showDatabaseError(error);
+      }
     }
   }
 
-  renderDonorMatchingHospitalAppeals(donor) {
+  async renderDonorMatchingHospitalAppeals(donor) {
     const container = document.getElementById("donor-hospital-appeals-list");
     if (!container) return;
 
-    const allRequests = window.LifeLinkDB.getBloodRequests({ status: "Pending" });
+    let allRequests;
+    try {
+      allRequests = await window.LifeLinkDB.getBloodRequests({ status: "Pending" });
+    } catch (error) {
+      container.textContent = error.message;
+      this.showDatabaseError(error);
+      return;
+    }
     const matchingRequests = allRequests.filter(r => {
       return window.BloodCompatibility.canDonate(donor.bloodGroup, r.bloodGroup);
     });
@@ -1070,22 +1242,29 @@ class LifeLinkApplication {
         <div style="background: #FFF; border: 1px solid var(--blush-border); border-radius: var(--radius-md); padding: 1.15rem; margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
           <div>
             <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-              <span style="background: #64152F; color: #FFF; font-weight: 800; font-size: 0.8rem; padding: 2px 7px; border-radius: 4px;">${r.bloodGroup}</span>
-              <strong style="color: #3D0B1D;">${r.patientName} (${r.unitsRequired} Units)</strong>
-              <span style="color: ${urgencyColor}; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">&bull; ${r.urgency}</span>
+              <span style="background: #64152F; color: #FFF; font-weight: 800; font-size: 0.8rem; padding: 2px 7px; border-radius: 4px;">${escapeHTML(r.bloodGroup)}</span>
+              <strong style="color: #3D0B1D;">${escapeHTML(r.unitsRequired)} Units needed</strong>
+              <span style="color: ${urgencyColor}; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">&bull; ${escapeHTML(r.urgency)}</span>
             </div>
             <div style="font-size: 0.825rem; color: #555;">
-              <i class="fa-solid fa-hospital" style="color: #64152F;"></i> ${r.hospitalName}, ${r.hospitalCity} &bull; Required By: ${r.requiredDate}
+              <i class="fa-solid fa-hospital" style="color: #64152F;"></i> ${escapeHTML(r.hospitalName)}, ${escapeHTML(r.hospitalCity)} &bull; Required By: ${escapeHTML(r.requiredDate)}
             </div>
           </div>
           <div>
-            <button class="btn btn-sm btn-primary" onclick="window.LifeLinkApp.donorVolunteerForHospitalRequest('${r.id}', '${r.hospitalName}')">
+            <button class="btn btn-sm btn-primary" data-volunteer-request-id="${escapeHTML(r.id)}" data-volunteer-hospital="${escapeHTML(r.hospitalName)}">
               <i class="fa-solid fa-hand-holding-heart"></i> I Can Donate
             </button>
           </div>
         </div>
       `;
     }).join('');
+
+    container.querySelectorAll("[data-volunteer-request-id]").forEach(button => {
+      button.addEventListener("click", () => this.donorVolunteerForHospitalRequest(
+        button.dataset.volunteerRequestId,
+        button.dataset.volunteerHospital
+      ));
+    });
   }
 
   calculateCooldown(donor) {
@@ -1118,21 +1297,31 @@ class LifeLinkApplication {
     }
   }
 
-  donorLogNewDonation() {
+  async donorLogNewDonation() {
     const user = window.LifeLinkAuth.getCurrentUser();
     if (!user || !user.donorId) return;
 
-    window.LifeLinkDB.logDonation(user.donorId);
-    this.showToast("Donation Recorded!", "Thank you for saving lives! Your donation counter and medical cooldown timer have been updated.", "success");
-    this.renderDonorDashboard();
-    this.setupImpactCounters();
+    try {
+      await window.LifeLinkDB.logDonation(user.donorId);
+      this.showToast("Donation Recorded!", "Your donation counter and cooldown timer have been updated.", "success");
+      await Promise.all([this.renderDonorDashboard(), this.setupImpactCounters()]);
+    } catch (error) {
+      this.showDatabaseError(error);
+    }
   }
 
-  renderDonorInquiries(donorId) {
+  async renderDonorInquiries(donorId) {
     const container = document.getElementById("donor-inbox-list");
     if (!container) return;
 
-    const inquiries = window.LifeLinkDB.getContactRequests(donorId);
+    let inquiries;
+    try {
+      inquiries = await window.LifeLinkDB.getContactRequests(donorId);
+    } catch (error) {
+      container.textContent = error.message;
+      this.showDatabaseError(error);
+      return;
+    }
     if (inquiries.length === 0) {
       container.innerHTML = `
         <div style="text-align: center; padding: 2.5rem; color: #777078;">
@@ -1144,6 +1333,7 @@ class LifeLinkApplication {
     }
 
     container.innerHTML = inquiries.map(inq => {
+      const isVolunteer = inq.requestType === "volunteer";
       const isAccepted = inq.status === "Accepted";
       const isCompleted = inq.status === "Completed";
       const isDeclined = inq.status === "Declined";
@@ -1156,46 +1346,48 @@ class LifeLinkApplication {
         statusBadge = `<span class="donor-status-pill" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;"><i class="fa-solid fa-award"></i> Completed</span>`;
       } else if (isDeclined) {
         statusBadge = `<span class="donor-status-pill" style="background: #F3F4F6; color: #6B7280; border: 1px solid #E5E7EB;">Declined</span>`;
+      } else if (isVolunteer) {
+        statusBadge = `<span class="donor-status-pill status-cooldown"><i class="fa-solid fa-clock"></i> Sent to Operations</span>`;
       } else {
         statusBadge = `<span class="donor-status-pill status-cooldown"><i class="fa-solid fa-clock"></i> Action Needed: Pending Approval</span>`;
       }
 
+      const requesterContact = /^[6-9]\d{9}$/.test(inq.requesterContact || "") ? inq.requesterContact : "";
+      const whatsappText = `Hello ${inq.requesterName}, I am your LifeLink voluntary donor for patient ${inq.patientName}. I have accepted your request and am ready to coordinate.`;
       return `
         <div style="background: #FFF; border: 1px solid var(--blush-border); border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 1rem; box-shadow: var(--shadow-subtle);">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
             <div>
-              <h4 style="margin: 0; color: #3D0B1D; font-size: 1.05rem;">Appeal for: <strong>${inq.patientName}</strong> (${inq.urgency})</h4>
-              <span style="font-size: 0.75rem; color: #777;">Reference: ${inq.id} &bull; Received ${new Date(inq.createdAt).toLocaleDateString('en-IN')}</span>
+              <h4 style="margin: 0; color: #3D0B1D; font-size: 1.05rem;">${isVolunteer ? `Volunteer interest: ${escapeHTML(inq.bloodRequestId)}` : `Appeal for: ${escapeHTML(inq.patientName)}`}</h4>
+              <span style="font-size: 0.75rem; color: #777;">Reference: ${escapeHTML(inq.id)} &bull; Received ${escapeHTML(new Date(inq.createdAt).toLocaleDateString("en-IN"))}</span>
             </div>
             <div>${statusBadge}</div>
           </div>
           <p style="font-size: 0.875rem; color: #555; margin-bottom: 0.65rem;">
-            <strong>Hospital:</strong> ${inq.hospitalName} &bull; <strong>Requester:</strong> ${inq.requesterName} (<a href="tel:${inq.requesterContact}">${inq.requesterContact}</a>)
+            <strong>Hospital:</strong> ${escapeHTML(inq.hospitalName)}${isVolunteer ? "" : ` &bull; <strong>Requester:</strong> ${escapeHTML(inq.requesterName)}${requesterContact ? ` (<a href="tel:${requesterContact}">${escapeHTML(requesterContact)}</a>)` : ""}`}
           </p>
-          <div style="background: #F8EDEF; padding: 0.65rem 0.85rem; border-radius: 6px; font-size: 0.825rem; color: #333; margin-bottom: 0.85rem;">
-            "${inq.message}"
-          </div>
+          ${isVolunteer ? "" : `<div style="background: #F8EDEF; padding: 0.65rem 0.85rem; border-radius: 6px; font-size: 0.825rem; color: #333; margin-bottom: 0.85rem;">"${escapeHTML(inq.message)}"</div>`}
           <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
-            ${isPending ? `
-              <button class="btn btn-sm btn-success" onclick="window.LifeLinkApp.donorApproveRequest('${inq.id}', '${inq.patientName}')">
+            ${isPending && !isVolunteer ? `
+              <button class="btn btn-sm btn-success" data-contact-accept="${escapeHTML(inq.id)}" data-contact-patient="${escapeHTML(inq.patientName)}">
                 <i class="fa-solid fa-check"></i> Approve & Accept Request
               </button>
-              <button class="btn btn-sm btn-outline" style="color: var(--emergency); border-color: var(--emergency);" onclick="window.LifeLinkApp.donorDeclineRequest('${inq.id}')">
+              <button class="btn btn-sm btn-outline" data-contact-decline="${escapeHTML(inq.id)}" style="color: var(--emergency); border-color: var(--emergency);">
                 <i class="fa-solid fa-xmark"></i> Decline
               </button>
             ` : ''}
 
             ${isAccepted ? `
-              <button class="btn btn-sm btn-primary" onclick="window.LifeLinkApp.donorCompleteDonation('${inq.id}', '${inq.patientName}')">
+              <button class="btn btn-sm btn-primary" data-contact-complete="${escapeHTML(inq.id)}" data-contact-patient="${escapeHTML(inq.patientName)}">
                 <i class="fa-solid fa-heart-circle-check"></i> Mark Donation Completed at Hospital
               </button>
             ` : ''}
 
-            ${!isDeclined ? `
-              <a href="tel:${inq.requesterContact}" class="btn btn-sm btn-secondary">
+            ${!isVolunteer && !isDeclined && requesterContact ? `
+              <a href="tel:${requesterContact}" class="btn btn-sm btn-secondary">
                 <i class="fa-solid fa-phone"></i> Call Requester
               </a>
-              <a href="https://wa.me/91${inq.requesterContact}?text=${encodeURIComponent(`Hello ${inq.requesterName}, I am your LifeLink voluntary donor for patient ${inq.patientName}. I have accepted your request and am ready to coordinate.`)}" 
+              <a href="https://wa.me/91${requesterContact}?text=${encodeURIComponent(whatsappText)}"
                  target="_blank" class="btn btn-sm btn-success">
                 <i class="fa-brands fa-whatsapp"></i> WhatsApp
               </a>
@@ -1204,25 +1396,48 @@ class LifeLinkApplication {
         </div>
       `;
     }).join('');
+
+    container.querySelectorAll("[data-contact-accept]").forEach(button => {
+      button.addEventListener("click", () => this.donorApproveRequest(button.dataset.contactAccept, button.dataset.contactPatient));
+    });
+    container.querySelectorAll("[data-contact-decline]").forEach(button => {
+      button.addEventListener("click", () => this.donorDeclineRequest(button.dataset.contactDecline));
+    });
+    container.querySelectorAll("[data-contact-complete]").forEach(button => {
+      button.addEventListener("click", () => this.donorCompleteDonation(button.dataset.contactComplete, button.dataset.contactPatient));
+    });
   }
 
-  donorDeleteAccount() {
+  async donorDeleteAccount() {
     const user = window.LifeLinkAuth.getCurrentUser();
-    if (!user || !user.donorId) return;
+    if (!user) return;
 
     if (confirm("Are you completely sure you want to permanently delete your LifeLink account and remove your donor profile from public search? This action cannot be undone.")) {
-      window.LifeLinkDB.deleteDonor(user.donorId);
-      window.LifeLinkAuth.logout();
-      this.showToast("Account Deleted", "Your account and personal data have been completely expunged in accordance with privacy safeguards.", "info");
-      window.location.hash = "#home";
+      try {
+        await window.LifeLinkAuth.deleteAccount();
+        this.showToast("Account Deleted", "Your account and related records were removed.", "info");
+        window.location.hash = "#home";
+      } catch (error) {
+        this.showDatabaseError(error);
+      }
     }
   }
 
-  donorExportData() {
+  async donorExportData() {
     const user = window.LifeLinkAuth.getCurrentUser();
     if (!user || !user.donorId) return;
 
-    const donor = window.LifeLinkDB.getDonorById(user.donorId);
+    let donor;
+    try {
+      donor = await window.LifeLinkDB.getDonorById(user.donorId);
+    } catch (error) {
+      this.showDatabaseError(error);
+      return;
+    }
+    if (!donor) {
+      this.showToast("Export Failed", "Your donor profile could not be found.", "error");
+      return;
+    }
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(donor, null, 2));
     const downloadAnchor = document.createElement("a");
     downloadAnchor.setAttribute("href", dataStr);
@@ -1241,23 +1456,30 @@ class LifeLinkApplication {
     const mobileAuth = document.getElementById("mobile-auth-actions");
     const registrationEmail = document.getElementById("reg-email");
 
-    if (registrationEmail && window.LifeLinkFirebase.isCloudActive) {
+    if (registrationEmail) {
       registrationEmail.readOnly = true;
       registrationEmail.value = user ? user.email : "";
+    }
+
+    if (this.currentView === "admin-dashboard" && (!user || !user.isAdmin)) {
+      window.location.hash = "#home";
+    } else if (this.currentView === "donor-dashboard" && !user) {
+      window.location.hash = "#home";
     }
 
     if (!authActions) return;
 
     if (user) {
-      const isAdm = user.role === "admin";
-      const dashHash = isAdm ? "#admin-dashboard" : "#donor-dashboard";
-      const dashLabel = isAdm ? "Admin Dashboard" : "My Dashboard";
+      const isAdm = user.isAdmin === true;
+      const hasDonorProfile = !!user.donorId;
+      const dashHash = isAdm ? "#admin-dashboard" : hasDonorProfile ? "#donor-dashboard" : "#register";
+      const dashLabel = isAdm ? "Admin Dashboard" : hasDonorProfile ? "My Dashboard" : "Become a Donor";
 
       authActions.innerHTML = `
         <a href="${dashHash}" class="btn btn-sm btn-secondary">
           <i class="fa-solid ${isAdm ? 'fa-shield-halved' : 'fa-gauge-high'}"></i> ${dashLabel}
         </a>
-        <button class="btn btn-sm btn-outline" onclick="window.LifeLinkAuth.logout()">
+        <button class="btn btn-sm btn-outline" onclick="window.LifeLinkApp.signOut()">
           <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out
         </button>
       `;
@@ -1268,7 +1490,7 @@ class LifeLinkApplication {
           <a href="${dashHash}" class="btn btn-sm btn-primary" style="width: 100%; margin-bottom: 0.5rem;">
             ${dashLabel}
           </a>
-          <button class="btn btn-sm btn-outline" onclick="window.LifeLinkAuth.logout()" style="width: 100%;">
+          <button class="btn btn-sm btn-outline" onclick="window.LifeLinkApp.signOut()" style="width: 100%;">
             Sign Out
           </button>
         `;
@@ -1302,11 +1524,11 @@ class LifeLinkApplication {
       const user = await window.LifeLinkAuth.signInWithGoogle();
       this.closeModal("login-modal");
       this.showToast("Signed In", `Welcome, ${user.name}.`, "success");
-      if (user.role === "admin") {
+      if (user.isAdmin) {
         window.location.hash = "#admin-dashboard";
       }
     } catch (err) {
-      this.showToast("Google Sign-In Failed", err.message, "error");
+      this.showToast("Google Sign-In Failed", getFirebaseErrorMessage(err, err.message), "error");
     }
   }
 
@@ -1318,11 +1540,48 @@ class LifeLinkApplication {
       const user = await window.LifeLinkAuth.signInWithEmailPassword(email, password);
       this.closeModal("login-modal");
       this.showToast("Signed In", `Welcome, ${user.name}.`, "success");
-      if (user.role === "admin") {
+      if (user.isAdmin) {
         window.location.hash = "#admin-dashboard";
       }
     } catch (err) {
-      this.showToast("Email Sign-In Failed", err.message, "error");
+      this.showToast("Email Sign-In Failed", getFirebaseErrorMessage(err, err.message), "error");
+    }
+  }
+
+  async createEmailPasswordAccount() {
+    const email = document.getElementById("login-email").value;
+    const password = document.getElementById("login-password").value;
+    try {
+      const user = await window.LifeLinkAuth.createEmailPasswordAccount(email, password);
+      this.closeModal("login-modal");
+      this.showToast("Verify Your Email", `A verification email was sent to ${user.email}. Verify it before registering as a donor.`, "info");
+    } catch (error) {
+      this.showToast("Account Creation Failed", getFirebaseErrorMessage(error, error.message), "error");
+    }
+  }
+
+  async refreshVerifiedAccount() {
+    try {
+      const user = await window.LifeLinkAuth.reloadCurrentUser();
+      this.showToast(
+        user.emailVerified ? "Email Verified" : "Verification Pending",
+        user.emailVerified
+          ? "Your verified account is ready to register as a donor."
+          : "Firebase has not yet confirmed your email verification. Check your inbox and retry.",
+        user.emailVerified ? "success" : "info"
+      );
+    } catch (error) {
+      this.showDatabaseError(error);
+    }
+  }
+
+  async signOut() {
+    try {
+      await window.LifeLinkAuth.logout();
+      this.showToast("Signed Out", "You have been signed out.", "info");
+      this.handleRouting();
+    } catch (error) {
+      this.showToast("Sign-Out Failed", getFirebaseErrorMessage(error, error.message), "error");
     }
   }
 
@@ -1366,8 +1625,8 @@ class LifeLinkApplication {
     toast.innerHTML = `
       <i class="${iconClass} toast-icon"></i>
       <div class="toast-content">
-        <div class="toast-title">${title}</div>
-        <div class="toast-message">${message}</div>
+        <div class="toast-title">${escapeHTML(title)}</div>
+        <div class="toast-message">${escapeHTML(message)}</div>
       </div>
     `;
 
@@ -1381,14 +1640,20 @@ class LifeLinkApplication {
   }
 
   // Edit Profile Handlers
-  openEditProfileModal() {
+  async openEditProfileModal() {
     const user = window.LifeLinkAuth.getCurrentUser();
     if (!user || !user.donorId) {
       this.showToast("Profile Error", "No linked donor profile found for active session.", "error");
       return;
     }
 
-    const donor = window.LifeLinkDB.getDonorById(user.donorId);
+    let donor;
+    try {
+      donor = await window.LifeLinkDB.getDonorById(user.donorId);
+    } catch (error) {
+      this.showDatabaseError(error);
+      return;
+    }
     if (!donor) return;
 
     document.getElementById("edit-prof-name").value = donor.fullName;
@@ -1400,13 +1665,14 @@ class LifeLinkApplication {
     const stateSelect = document.getElementById("edit-prof-state");
     const states = Object.keys(LIFELINK_CONFIG.GEO_DATA);
     
-    stateSelect.innerHTML = `<option value="">Select State</option>` + states.map(s => `<option value="${s}" ${s === donor.state ? 'selected' : ''}>${s}</option>`).join('');
+    stateSelect.replaceChildren(new Option("Select State", ""));
+    states.forEach(state => stateSelect.add(new Option(state, state, false, state === donor.state)));
     document.getElementById("edit-prof-city").value = donor.city;
 
     this.openModal("edit-profile-modal");
   }
 
-  saveDonorProfile(event) {
+  async saveDonorProfile(event) {
     event.preventDefault();
     const user = window.LifeLinkAuth.getCurrentUser();
     if (!user || !user.donorId) return;
@@ -1427,9 +1693,13 @@ class LifeLinkApplication {
       this.showToast("Invalid PIN Code", "Please enter a 6-digit Indian Postal PIN code starting with a non-zero digit.", "error");
       return;
     }
+    if (!fullName || fullName.length < 3 || !Number.isInteger(age) || age < 18 || age > 65 || !state || !city) {
+      this.showToast("Invalid Profile", "Check your name, age, state, and city.", "error");
+      return;
+    }
 
     try {
-      window.LifeLinkDB.updateDonor(user.donorId, {
+      await window.LifeLinkDB.updateDonor(user.donorId, {
         fullName,
         age,
         contactNumber,
@@ -1441,8 +1711,7 @@ class LifeLinkApplication {
 
       this.closeModal("edit-profile-modal");
       this.showToast("Profile Updated", "Your profile details have been saved successfully.", "success");
-      this.renderDonorDashboard();
-      this.renderDonorResults();
+      await Promise.all([this.renderDonorDashboard(), this.renderDonorResults()]);
     } catch (e) {
       this.showToast("Save Failed", e.message, "error");
     }
@@ -1476,21 +1745,56 @@ class LifeLinkApplication {
     }
   }
 
-  // System Database Reset Helper
-  resetDemoDatabase() {
-    if (confirm("Reset local database to initial demonstration dataset with realistic Indian donors and requests?")) {
-      window.LifeLinkDB.resetToDefaultData();
-      this.setupImpactCounters();
-      this.renderDonorResults();
-      this.showToast("Database Reset", "LifeLink has been re-seeded with realistic demonstration data.", "success");
-      if (this.currentView === "admin-dashboard") {
-        this.renderAdminDashboard();
+  exportLegacyBrowserRecords() {
+    const keys = LIFELINK_CONFIG.LEGACY_STORAGE_KEYS;
+    const legacy = {};
+    try {
+      for (const [label, key] of [["donors", keys.DONORS], ["bloodRequests", keys.REQUESTS], ["contactRequests", keys.CONTACTS]]) {
+        const stored = localStorage.getItem(key);
+        if (stored) legacy[label] = JSON.parse(stored);
       }
+    } catch (error) {
+      console.error("Could not export legacy browser records:", error);
+      this.showToast("Legacy Export Failed", "A legacy browser record is unreadable. The original browser data has not been changed.", "error");
+      return;
     }
+
+    if (!Object.keys(legacy).length) {
+      this.showToast("No Legacy Records", "No records from the previous browser-local version were found.", "info");
+      return;
+    }
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), records: legacy }, null, 2)], { type: "application/json" });
+    const downloadAnchor = document.createElement("a");
+    downloadAnchor.href = URL.createObjectURL(blob);
+    downloadAnchor.download = "LifeLink-legacy-browser-records.json";
+    downloadAnchor.click();
+    URL.revokeObjectURL(downloadAnchor.href);
+    this.showToast("Legacy Records Exported", "The old records were downloaded and remain unchanged in this browser. Legacy account credentials were intentionally excluded.", "info");
+  }
+
+  showDatabaseError(error) {
+    console.error("LifeLink operation failed:", error);
+    const message = getFirebaseErrorMessage(
+      error,
+      error && error.message ? error.message : "The database operation failed. Please try again."
+    );
+    this.showToast("Operation Failed", message, "error");
   }
 }
 
-// Instantiate Global App on DOM Ready
-document.addEventListener("DOMContentLoaded", () => {
+async function startApplication() {
+  await window.LifeLinkAuth.ready;
   window.LifeLinkApp = new LifeLinkApplication();
-});
+  if (window.LifeLinkStartupError) {
+    window.LifeLinkApp.showToast("Firebase Connection Error", window.LifeLinkStartupError, "error");
+    delete window.LifeLinkStartupError;
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", startApplication, { once: true });
+} else {
+  startApplication();
+}
+
+export { LifeLinkApplication };

@@ -525,7 +525,7 @@
             <span class="section-badge"><i class="fa-solid fa-hand-holding-heart"></i> Save Lives</span>
             <h2 class="section-title">Register as a Voluntary Blood Donor</h2>
             <p class="section-desc">Join our trusted network of humanitarian volunteers. Your contact details remain confidential and are accessed exclusively through privacy-safe patient requests. Punjab donors can enter any city, village, or locality and their PIN code.</p>
-            <p class="section-desc">Google sign-in is enabled, but donor registrations and blood requests are still stored only in this browser and are not shared with other visitors. Do not rely on this demo for emergency donor matching.</p>
+            <p class="section-desc">Donor records and blood requests are stored in Cloud Firestore and shared across devices. Donor contact details remain private; this academic service is not an emergency medical provider.</p>
           </div>
 
           <div class="form-card">
@@ -614,16 +614,16 @@
                 <!-- Consent Safeguards -->
                 <div class="form-full consent-box">
                   <label class="checkbox-label">
-                    <input type="checkbox" id="reg-consent-store" required checked>
+                    <input type="checkbox" id="reg-consent-store" required>
                     <span>
                       <strong>Consent to Secure Data Storage *:</strong> I hereby consent to LifeLink storing my voluntary blood donation profile securely for connecting with patients in emergency need.
                     </span>
                   </label>
 
                   <label class="checkbox-label">
-                    <input type="checkbox" id="reg-consent-public" checked>
+                    <input type="checkbox" id="reg-consent-public">
                     <span>
-                      <strong>Consent to Approximate City Discovery:</strong> I authorize LifeLink to display my masked name, blood group, and city (without exposing my telephone or email) in donor search results.
+                      <strong>Consent to Public Donor Search:</strong> I authorize LifeLink to display my masked name, blood group, city, and postal PIN code in donor search results. My telephone number, email, age, and full name remain private.
                     </span>
                   </label>
                 </div>
@@ -634,7 +634,7 @@
                     <i class="fa-solid fa-heart-circle-check"></i> Complete Donor Registration
                   </button>
                   <p style="font-size: 0.8rem; text-align: center; color: var(--text-muted); margin-top: 0.75rem;">
-                    <i class="fa-solid fa-lock"></i> All personal records adhere to GDPR principles and can be modified or permanently deleted from your dashboard at any time.
+                    <i class="fa-solid fa-lock"></i> Your donor profile can be updated or removed from your dashboard.
                   </p>
                 </div>
 
@@ -774,7 +774,7 @@
                 <!-- Consent -->
                 <div class="form-full consent-box">
                   <label class="checkbox-label">
-                    <input type="checkbox" id="req-consent" required checked>
+                    <input type="checkbox" id="req-consent" required>
                     <span>
                       <strong>Consent to Submit & Store Blood Request *:</strong> I confirm that this request is genuine and give permission to broadcast these patient details to compatible voluntary donors on LifeLink.
                     </span>
@@ -819,7 +819,7 @@
             <div id="track-request-results">
               <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
                 <i class="fa-regular fa-clipboard" style="font-size: 2.5rem; margin-bottom: 0.5rem; color: #D8B7BF;"></i>
-                <p style="margin: 0;">Enter your tracking reference number above to view real-time status.</p>
+                <p style="margin: 0;">Enter your tracking reference number above to load its latest Firestore status.</p>
               </div>
             </div>
           </div>
@@ -842,13 +842,11 @@
               </span>
               <h2 style="color: #FFF; margin: 0.25rem 0 0.5rem 0; font-size: 1.85rem;">LifeLink System Operations</h2>
               <p style="color: #E2D3D7; margin: 0; font-size: 0.95rem;">
-                Role-based access control enabled. Real-time oversight of donors, requests, and analytics.
+                Secure, claim-based access control enabled. Firestore-backed oversight of donors, requests, and analytics.
               </p>
             </div>
             <div>
-              <button class="btn btn-secondary btn-sm" onclick="window.LifeLinkApp.resetDemoDatabase()">
-                <i class="fa-solid fa-rotate-left"></i> Reset Demo Database
-              </button>
+              <span class="section-badge">Firestore records</span>
             </div>
           </div>
 
@@ -954,7 +952,7 @@
           <div class="data-table-card">
             <div class="table-toolbar">
               <h3 style="font-size: 1.25rem; color: var(--burgundy-deep); margin: 0;">Active Blood Requests Queue</h3>
-              <span class="meta-label">Update statuses in real time</span>
+              <span class="meta-label">Update statuses in Firestore</span>
             </div>
 
             <div class="table-responsive">
@@ -1030,7 +1028,7 @@
                   <i class="fa-solid fa-download"></i> Export My Data (JSON)
                 </button>
                 <button class="btn btn-sm" style="color: var(--emergency); background: transparent; border: 1px solid var(--emergency);" onclick="window.LifeLinkApp.donorDeleteAccount()">
-                  <i class="fa-solid fa-trash"></i> Delete Account (GDPR)
+                  <i class="fa-solid fa-trash"></i> Delete Account
                 </button>
               </div>
             </div>
@@ -1132,7 +1130,7 @@
               <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.875rem; color: var(--text-secondary);">
                 <li><strong>Front-End Architecture:</strong> Semantic HTML5, CSS3 Custom Properties, Responsive Grid & Flexbox.</li>
                 <li><strong>Visual Tokens:</strong> Wine & Burgundy theme (#64152F, #3D0B1D, #A63A58, #F8EDEF).</li>
-                <li><strong>State & Storage:</strong> Modular DB engine with persistent local storage & Firebase Cloud Firestore synchronization.</li>
+                <li><strong>State & Storage:</strong> Firebase Authentication and Cloud Firestore with owner-protected personal records.</li>
                 <li><strong>Geographic Engine:</strong> Dual-layer mapping with Leaflet OpenStreetMap and Google Maps API support.</li>
                 <li><strong>Data Visualization:</strong> Interactive Chart.js analytics for administrative insights.</li>
               </ul>
@@ -1145,7 +1143,7 @@
               <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.875rem; color: var(--text-secondary);">
                 <li><strong>Masked Relay:</strong> Donors' phone numbers and residential addresses are never exposed publicly.</li>
                 <li><strong>Granular Consent:</strong> Separate checkboxes for data storage and search discovery.</li>
-                <li><strong>GDPR Compliance:</strong> "Right to be Forgotten" account deletion and JSON data export.</li>
+                <li><strong>Account Controls:</strong> Self-service account deletion and JSON data export.</li>
                 <li><strong>Medical Disclaimers:</strong> Clear warnings that cross-matching belongs strictly to licensed blood banks.</li>
               </ul>
             </div>
@@ -1206,7 +1204,7 @@
             <li><a href="javascript:void(0)" onclick="window.LifeLinkApp.openModal('privacy-modal')">Privacy Policy</a></li>
             <li><a href="javascript:void(0)" onclick="window.LifeLinkApp.openModal('terms-modal')">Terms of Service</a></li>
             <li><a href="#home">Compatibility Chart</a></li>
-            <li><a href="javascript:void(0)" onclick="window.LifeLinkApp.resetDemoDatabase()">Reset Demo Data</a></li>
+            <li><a href="javascript:void(0)" onclick="window.LifeLinkApp.exportLegacyBrowserRecords()">Export Old Browser Records</a></li>
           </ul>
         </div>
 
@@ -1258,6 +1256,9 @@
           <button class="btn btn-primary" type="submit" style="width: 100%;">
             <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In with Email
           </button>
+          <button class="btn btn-secondary" type="button" style="width: 100%; margin-top: 0.6rem;" onclick="window.LifeLinkApp.createEmailPasswordAccount()">
+            Create Email Account
+          </button>
         </form>
         <div style="display: flex; align-items: center; gap: 0.75rem; margin: 1.1rem 0; color: var(--text-secondary); font-size: 0.8rem;">
           <span style="height: 1px; flex: 1; background: var(--blush-border);"></span>
@@ -1268,11 +1269,14 @@
           <i class="fa-brands fa-google"></i> Continue with Google
         </button>
         <p style="text-align: center; margin: 0.85rem 0 0; font-size: 0.8rem; color: var(--text-secondary);">
-          Use your Firebase email/password account or sign in with Google. Admin access is reserved for the configured administrator.
+          New email accounts receive a verification link. Verify your email before registering a donor profile.
         </p>
+        <button class="btn btn-outline" type="button" style="width: 100%;" onclick="window.LifeLinkApp.refreshVerifiedAccount()">
+          I Have Verified My Email
+        </button>
 
         <div style="text-align: center; margin-top: 1.25rem; font-size: 0.85rem; color: var(--text-secondary);">
-          Don't have an account yet? <a href="#register" onclick="window.LifeLinkApp.closeModal('login-modal')">Register as a Donor</a>
+          Donor registration is available after signing in and verifying your email.
         </div>
       </div>
     </div>
@@ -1328,6 +1332,13 @@
               <label class="form-label" for="contact-notes">Message for Donor</label>
               <textarea class="form-control" id="contact-notes" rows="2" placeholder="Briefly describe patient requirement and hospital ward..."></textarea>
             </div>
+          </div>
+
+          <div class="form-full consent-box">
+            <label>
+              <input type="checkbox" id="contact-consent" required>
+              <strong>Consent to contact relay *:</strong> I agree to LifeLink processing and sharing my name, mobile number, and request details with this donor to coordinate the blood donation request.
+            </label>
           </div>
 
           <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
@@ -1409,13 +1420,13 @@
       </div>
       <div class="modal-body" style="font-size: 0.9rem; line-height: 1.65; color: var(--text-secondary);">
         <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">1. Data Collection & Minimization</h4>
-        <p style="margin-bottom: 1rem;">LifeLink collects only the minimal parameters necessary to facilitate voluntary blood donation matches: full name, age, blood type, general locality/city, and telephone contact. Exact residential street coordinates are never collected or stored.</p>
+        <p style="margin-bottom: 1rem;">LifeLink stores donor profile details in Cloud Firestore after consent. Exact residential street coordinates are never collected. Public donor search is separately opt-in and may display a masked name, blood group, city, and PIN code.</p>
         
         <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">2. Masked Public Presentation</h4>
         <p style="margin-bottom: 1rem;">Telephone numbers and email addresses are never rendered publicly on the website. Requesters initiate requests through a protected relay system, protecting volunteer donors from unsolicited marketing or harassment.</p>
 
-        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">3. Right to be Forgotten (GDPR Compliance)</h4>
-        <p style="margin-bottom: 1rem;">Registered donors maintain absolute ownership of their records. You can toggle your profile availability offline at any time, export your full record as JSON, or permanently delete your account and personal history with one click from the donor portal.</p>
+        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">3. Account Controls</h4>
+        <p style="margin-bottom: 1rem;">Donors can change search consent, export their profile as JSON, or request account deletion from the donor portal. Account deletion removes the account's donor profile, contact requests, owned blood requests, and Firebase Authentication account.</p>
 
         <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">4. Academic Disclaimer</h4>
         <p>This website is an academic technology capstone for BTech CSE326. While operational as a functional prototype, it is not an authorized medical body.</p>
@@ -1464,7 +1475,7 @@
           <li><strong>Architecture:</strong> Single Page Application (SPA) architecture with clean hash-based routing (`#home`, `#find-donors`, `#admin-dashboard`, etc.) and modular ES6 object-oriented modules (`LifeLinkApp`, `LifeLinkDB`, `LifeLinkAuth`, `BloodCompatibility`, `LifeLinkMap`).</li>
           <li><strong>Role-Based Access Control (RBAC):</strong> Admin, Registered Donor, and Guest. The admin routes and actions are protected against unauthorized tampering.</li>
           <li><strong>Privacy Safeguards:</strong> Demonstration of Data Protection by Design. Public queries only show masked initials and approximate city coordinates. No scraper can extract donor mobile numbers.</li>
-          <li><strong>Storage Dual Layer:</strong> Structured `LifeLinkDB` local persistence engine pre-seeded with realistic Indian demographic data, plus Cloud Firestore sync hooks.</li>
+          <li><strong>Cloud Storage:</strong> Firebase Authentication and Cloud Firestore store shared donor and request records; Firestore rules restrict access to private profile and request details.</li>
           <li><strong>Compatibility Matrix:</strong> Algorithmic red blood cell matching that factors in ABO and Rh antigens, enabling the "Include Compatible Donors" search filter.</li>
         </ol>
       </div>
@@ -1513,7 +1524,7 @@
             <div class="form-group form-full">
               <label class="checkbox-label">
                 <input type="checkbox" id="edit-prof-consent-public">
-                <span>Display my masked profile in public city search results</span>
+                <span>Display my masked name, blood group, city, and PIN code in public donor search results</span>
               </label>
             </div>
           </div>
@@ -1540,19 +1551,7 @@
   <!-- Chart.js CDN for Admin Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
-  <!-- Firebase compat SDKs for Google Authentication and Firestore -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-
-  <!-- LifeLink Modular Scripts -->
-  <script src="js/config.js"></script>
-  <script src="js/firebase-config.js"></script>
-  <script src="js/db.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/compatibility.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 
 </body>
 </html>

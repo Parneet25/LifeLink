@@ -9,8 +9,8 @@ const LIFELINK_CONFIG = {
   version: "2.4.0",
   academicCourse: "BTech CSE326 - Internet & Web Programming",
   
-  // Storage Keys
-  STORAGE_KEYS: {
+  // Retained only to export records from the previous browser-local version.
+  LEGACY_STORAGE_KEYS: {
     DONORS: "lifelink_donors_data_v2",
     REQUESTS: "lifelink_blood_requests_v2",
     CONTACTS: "lifelink_contact_requests_v2",
@@ -19,19 +19,10 @@ const LIFELINK_CONFIG = {
     SETTINGS: "lifelink_system_settings_v2"
   },
 
-  // Firebase Configuration Placeholder
-  // When deploying with live Firebase, fill in these parameters or configure via Admin Settings panel
-  FIREBASE_CONFIG: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: ""
-  },
-
   // Google Maps API Key Placeholder (Leaflet/OpenStreetMap is active by default as zero-dependency fallback)
   GOOGLE_MAPS_API_KEY: "",
+  // Public reCAPTCHA Enterprise site key used by Firebase App Check.
+  APP_CHECK_SITE_KEY: "6Le0elMuAAAAAA0IDoMOo34j6lE-NIEOShDha2cJ",
 
   // Standard Indian Blood Groups
   BLOOD_GROUPS: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
@@ -123,3 +114,7 @@ const LIFELINK_CONFIG = {
 
 // Freeze config for security in browser environment
 Object.freeze(LIFELINK_CONFIG.BLOOD_GROUPS);
+Object.freeze(LIFELINK_CONFIG.LEGACY_STORAGE_KEYS);
+Object.freeze(LIFELINK_CONFIG);
+
+export { LIFELINK_CONFIG };

@@ -1,9 +1,52 @@
 /**
  * LIFELINK — MAP INTEGRATION MODULE (LEAFLET & GOOGLE MAPS DUAL ENGINE)
  * BTech CSE326 Academic Capstone Project
- * Privacy-safe mapping: groups discoverable donors at City level only.
+ * Privacy-safe mapping: groups discoverable donors by city and state only.
  * No exact addresses are ever geocoded or displayed.
  */
+
+import { LIFELINK_CONFIG } from "./config.js";
+
+function normalizeLocationPart(value) {
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").toLowerCase() : "";
+}
+
+function displayLocationPart(value) {
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+}
+
+function groupDonorsByCityAndState(donors) {
+  const groups = new Map();
+  let hasUnmappedLocations = false;
+
+  donors.forEach(donor => {
+    const city = displayLocationPart(donor.city);
+    const state = displayLocationPart(donor.state);
+    const cityKey = normalizeLocationPart(city);
+    const stateKey = normalizeLocationPart(state);
+
+    if (!cityKey || !stateKey) {
+      hasUnmappedLocations = true;
+      return;
+    }
+
+    const key = JSON.stringify([cityKey, stateKey]);
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        cityName: city,
+        state,
+        count: 0,
+        bloodGroups: new Set()
+      };
+      groups.set(key, group);
+    }
+    group.count += 1;
+    group.bloodGroups.add(donor.bloodGroup);
+  });
+
+  return { groups: Array.from(groups.values()), hasUnmappedLocations };
+}
 
 class LifeLinkMapEngine {
   constructor() {
@@ -16,7 +59,7 @@ class LifeLinkMapEngine {
   /**
    * Initializes the map inside the specified element ID
    */
-  init(mapElementId = "donor-map-div") {
+  async init(mapElementId = "donor-map-div") {
     const el = document.getElementById(mapElementId);
     if (!el) return;
 
@@ -28,17 +71,18 @@ class LifeLinkMapEngine {
 
     // Default: Initialize Leaflet + OpenStreetMap (No API key needed, zero friction)
     if (typeof L !== "undefined") {
-      this.initLeaflet(mapElementId);
+      await this.initLeaflet(mapElementId);
     } else {
       this.renderFallbackInterface(el);
     }
   }
 
-  initLeaflet(mapElementId) {
+  async initLeaflet(mapElementId) {
     try {
       if (this.mapInstance) {
         this.mapInstance.remove();
       }
+      this.markers = [];
 
       // Center on India [20.5937, 78.9629]
       this.mapInstance = L.map(mapElementId, {
@@ -53,15 +97,21 @@ class LifeLinkMapEngine {
       }).addTo(this.mapInstance);
 
       this.isLeafletActive = true;
-      this.plotDonorCityMarkers();
     } catch (e) {
       console.warn("Leaflet initialization failed, showing fallback:", e);
       const el = document.getElementById(mapElementId);
       if (el) this.renderFallbackInterface(el);
+      return;
+    }
+
+    try {
+      await this.plotDonorCityMarkers();
+    } catch (error) {
+      window.LifeLinkApp?.showDatabaseError(error);
     }
   }
 
-  plotDonorCityMarkers() {
+  async plotDonorCityMarkers() {
     if (!this.mapInstance || !this.isLeafletActive) return;
 
     // Clear existing markers
@@ -69,39 +119,22 @@ class LifeLinkMapEngine {
     this.markers = [];
 
     // Query active donors who have given public search consent
-    const donors = window.LifeLinkDB.getDonors({ onlyDiscoverable: true, availability: "Available" });
+    const donors = await window.LifeLinkDB.getDonors({ onlyDiscoverable: true, availability: "Available" });
 
-    // Aggregate donors by City to protect individual donor privacy
-    const cityMap = {};
+    const { groups, hasUnmappedLocations } = groupDonorsByCityAndState(donors);
+    let hasUnavailableCoordinates = hasUnmappedLocations;
 
-    donors.forEach(donor => {
-      const cityKey = donor.city.toLowerCase().trim();
-      if (!cityMap[cityKey]) {
-        cityMap[cityKey] = {
-          cityName: donor.city,
-          state: donor.state,
-          count: 0,
-          bloodGroups: new Set(),
-          lat: null,
-          lng: null
-        };
-      }
-      cityMap[cityKey].count += 1;
-      cityMap[cityKey].bloodGroups.add(donor.bloodGroup);
-    });
-
-    // Resolve city coordinates from GEO_DATA
-    Object.keys(cityMap).forEach(key => {
-      const cityObj = cityMap[key];
+    groups.forEach(cityObj => {
       const coords = this.getCoordinatesForCity(cityObj.cityName, cityObj.state);
-      if (coords) {
-        cityObj.lat = coords.lat;
-        cityObj.lng = coords.lng;
+      if (!coords) {
+        hasUnavailableCoordinates = true;
+        return;
+      }
 
-        // Custom Wine-Colored HTML Marker Icon
-        const customIcon = L.divIcon({
-          className: 'custom-map-pin',
-          html: `
+      // Custom Wine-Colored HTML Marker Icon
+      const customIcon = L.divIcon({
+        className: 'custom-map-pin',
+        html: `
             <div style="
               background: #64152F;
               color: #FFF;
@@ -120,64 +153,85 @@ class LifeLinkMapEngine {
               ${cityObj.count}
             </div>
           `,
-          iconSize: [38, 38],
-          iconAnchor: [19, 19]
-        });
+        iconSize: [38, 38],
+        iconAnchor: [19, 19]
+      });
 
-        const bgList = Array.from(cityObj.bloodGroups).join(", ");
-        const popupContent = `
-          <div style="font-family: 'Inter', sans-serif; padding: 4px; min-width: 180px;">
-            <h4 style="margin: 0 0 4px 0; color: #3D0B1D; font-size: 15px; font-weight: 700;">
-              ${cityObj.cityName}, ${cityObj.state}
-            </h4>
-            <p style="margin: 0 0 6px 0; color: #287A55; font-size: 12px; font-weight: 600;">
-              <i class="fa-solid fa-circle-check"></i> ${cityObj.count} Available Donor${cityObj.count > 1 ? 's' : ''}
-            </p>
-            <p style="margin: 0 0 10px 0; color: #777078; font-size: 11px;">
-              <strong>Groups:</strong> ${bgList}
-            </p>
-            <button onclick="window.LifeLinkApp.filterByCity('${cityObj.cityName}')" 
-                    style="
-                      background: #64152F;
-                      color: #FFF;
-                      border: none;
-                      padding: 5px 12px;
-                      border-radius: 6px;
-                      font-size: 11px;
-                      font-weight: 600;
-                      cursor: pointer;
-                      width: 100%;
-                    ">
-              View Donors in ${cityObj.cityName}
-            </button>
-          </div>
-        `;
+      const bgList = Array.from(cityObj.bloodGroups).join(", ");
+      const popupContent = document.createElement("div");
+      popupContent.style.cssText = "font-family: 'Inter', sans-serif; padding: 4px; min-width: 180px;";
+      const heading = document.createElement("h4");
+      heading.textContent = `${cityObj.cityName}, ${cityObj.state}`;
+      heading.style.cssText = "margin: 0 0 4px 0; color: #3D0B1D; font-size: 15px; font-weight: 700;";
+      const count = document.createElement("p");
+      count.textContent = `${cityObj.count} Available Donor${cityObj.count > 1 ? "s" : ""}`;
+      count.style.cssText = "margin: 0 0 6px 0; color: #287A55; font-size: 12px; font-weight: 600;";
+      const groups = document.createElement("p");
+      groups.textContent = `Groups: ${bgList}`;
+      groups.style.cssText = "margin: 0 0 10px 0; color: #777078; font-size: 11px;";
+      const button = document.createElement("button");
+      button.textContent = `View Donors in ${cityObj.cityName}, ${cityObj.state}`;
+      button.style.cssText = "background: #64152F; color: #FFF; border: none; padding: 5px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; width: 100%;";
+      button.addEventListener("click", () => window.LifeLinkApp.filterByCity(cityObj.cityName, cityObj.state));
+      popupContent.append(heading, count, groups, button);
 
-        const marker = L.marker([cityObj.lat, cityObj.lng], { icon: customIcon })
-          .addTo(this.mapInstance)
-          .bindPopup(popupContent);
+      const marker = L.marker([coords.lat, coords.lng], {
+        icon: customIcon,
+        title: `${cityObj.cityName}, ${cityObj.state}`
+      })
+        .addTo(this.mapInstance)
+        .bindPopup(popupContent);
 
-        this.markers.push(marker);
-      }
+      this.markers.push(marker);
     });
+
+    this.updateCoordinateNotice(hasUnavailableCoordinates);
   }
 
   getCoordinatesForCity(cityName, stateName) {
     const geo = LIFELINK_CONFIG.GEO_DATA;
-    // Check in specific state first
-    if (stateName && geo[stateName]) {
-      const match = geo[stateName].find(c => c.name.toLowerCase() === cityName.toLowerCase());
-      if (match) return { lat: match.lat, lng: match.lng };
+    const cityKey = normalizeLocationPart(cityName);
+    const stateKey = normalizeLocationPart(stateName);
+    if (!cityKey) return null;
+
+    const coordinateFor = match => (
+      Number.isFinite(match?.lat) && Number.isFinite(match?.lng)
+        ? { lat: match.lat, lng: match.lng }
+        : null
+    );
+
+    if (stateKey) {
+      const stateEntry = Object.entries(geo)
+        .find(([name]) => normalizeLocationPart(name) === stateKey);
+      if (!stateEntry) return null;
+      const match = stateEntry[1].find(city => normalizeLocationPart(city.name) === cityKey);
+      return match ? coordinateFor(match) : null;
     }
 
-    // Search across all states
-    for (const st in geo) {
-      const match = geo[st].find(c => c.name.toLowerCase() === cityName.toLowerCase());
-      if (match) return { lat: match.lat, lng: match.lng };
-    }
+    const matches = Object.values(geo)
+      .flat()
+      .filter(city => normalizeLocationPart(city.name) === cityKey);
+    return matches.length === 1 ? coordinateFor(matches[0]) : null;
+  }
 
-    // Fallback coordinates for India
-    return { lat: 20.5937, lng: 78.9629 };
+  updateCoordinateNotice(hasUnavailableCoordinates, mapElementId = "donor-map-div") {
+    const mapElement = document.getElementById(mapElementId);
+    const container = mapElement?.closest(".map-view-container") || mapElement;
+    if (!container) return;
+
+    let notice = container.querySelector("[data-map-coordinate-notice]");
+    if (!hasUnavailableCoordinates) {
+      notice?.remove();
+      return;
+    }
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.dataset.mapCoordinateNotice = "true";
+      notice.setAttribute("role", "status");
+      notice.style.cssText = "position: absolute; left: 15px; bottom: 15px; z-index: 800; max-width: 340px; padding: 0.65rem 0.85rem; border-radius: 8px; background: rgba(255,255,255,0.96); color: #3D0B1D; box-shadow: 0 2px 8px rgba(0,0,0,0.18); font-size: 0.85rem;";
+      container.appendChild(notice);
+    }
+    notice.textContent = "Some donor locations do not have known city-and-state coordinates. Use List View to search all discoverable donors.";
   }
 
   initGoogleMaps(mapElementId) {
@@ -188,14 +242,16 @@ class LifeLinkMapEngine {
       script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&callback=window.LifeLinkMap.onGoogleMapsLoaded`;
       script.async = true;
       script.defer = true;
-      window.LifeLinkMap.onGoogleMapsLoaded = () => this.buildGoogleMap(mapElementId);
+      window.LifeLinkMap.onGoogleMapsLoaded = () => {
+        this.buildGoogleMap(mapElementId).catch(error => window.LifeLinkApp?.showDatabaseError(error));
+      };
       document.head.appendChild(script);
     } else {
-      this.buildGoogleMap(mapElementId);
+      this.buildGoogleMap(mapElementId).catch(error => window.LifeLinkApp?.showDatabaseError(error));
     }
   }
 
-  buildGoogleMap(mapElementId) {
+  async buildGoogleMap(mapElementId) {
     const el = document.getElementById(mapElementId);
     if (!el || !window.google) return;
 
@@ -206,6 +262,32 @@ class LifeLinkMapEngine {
       streetViewControl: false
     });
     this.isGoogleMapsActive = true;
+    await this.plotGoogleDonorMarkers();
+  }
+
+  async plotGoogleDonorMarkers() {
+    this.markers.forEach(marker => marker.setMap(null));
+    this.markers = [];
+    const donors = await window.LifeLinkDB.getDonors({ onlyDiscoverable: true, availability: "Available" });
+    const { groups, hasUnmappedLocations } = groupDonorsByCityAndState(donors);
+    let hasUnavailableCoordinates = hasUnmappedLocations;
+
+    groups.forEach(group => {
+      const coordinates = this.getCoordinatesForCity(group.cityName, group.state);
+      if (!coordinates) {
+        hasUnavailableCoordinates = true;
+        return;
+      }
+      const marker = new google.maps.Marker({
+        map: this.mapInstance,
+        position: coordinates,
+        label: String(group.count),
+        title: `${group.cityName}, ${group.state}: ${group.count} available donors`
+      });
+      marker.addListener("click", () => window.LifeLinkApp.filterByCity(group.cityName, group.state));
+      this.markers.push(marker);
+    });
+    this.updateCoordinateNotice(hasUnavailableCoordinates);
   }
 
   renderFallbackInterface(containerEl) {
@@ -233,15 +315,18 @@ class LifeLinkMapEngine {
     `;
   }
 
-  refresh() {
+  async refresh() {
     if (this.isLeafletActive && this.mapInstance) {
-      setTimeout(() => {
-        this.mapInstance.invalidateSize();
-        this.plotDonorCityMarkers();
-      }, 200);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      this.mapInstance.invalidateSize();
+      await this.plotDonorCityMarkers();
+    } else if (this.isGoogleMapsActive && this.mapInstance) {
+      await this.plotGoogleDonorMarkers();
     }
   }
 }
 
 // Global Map Singleton
 window.LifeLinkMap = new LifeLinkMapEngine();
+
+export { LifeLinkMapEngine, groupDonorsByCityAndState };

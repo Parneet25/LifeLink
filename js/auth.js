@@ -1,122 +1,170 @@
 /**
- * LIFELINK — AUTHENTICATION & ROLE-BASED ACCESS CONTROL
- * BTech CSE326 Academic Capstone Project
- * Manages Firebase Google sessions and local-only legacy demo sessions.
+ * Firebase Authentication and claim-backed application identity.
+ * User profile documents are private Firestore records; credentials stay in Firebase Auth.
  */
+
+import {
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  getIdTokenResult,
+  onAuthStateChanged,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { auth, db, functions, getFirebaseErrorMessage } from "./firebase-config.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 
 class LifeLinkAuth {
   constructor() {
-    this.sessionKey = LIFELINK_CONFIG.STORAGE_KEYS.SESSION;
-    this.cloudAuth = window.LifeLinkFirebase && window.LifeLinkFirebase.isCloudActive
-      ? window.LifeLinkFirebase.auth
-      : null;
-    this.currentUser = this.cloudAuth ? null : this.loadSession();
+    this.currentUser = null;
+    this.userSync = null;
+    this.ready = new Promise(resolve => {
+      this.resolveReady = resolve;
+    });
 
-    if (this.cloudAuth) {
-      localStorage.removeItem(this.sessionKey);
-      window.LifeLinkFirebase.auth.onAuthStateChanged(
-        (firebaseUser) => {
-          this.currentUser = firebaseUser ? this.toLifeLinkUser(firebaseUser) : null;
-          this.onAuthChange();
-        },
-        (error) => {
-          console.error("Firebase auth state error:", error);
-          if (window.LifeLinkApp) {
-            window.LifeLinkApp.showToast("Sign-In Error", error.message, "error");
-          }
-        }
-      );
+    onAuthStateChanged(auth, firebaseUser => {
+      this.syncFirebaseUser(firebaseUser).catch(error => {
+        console.error("Firebase auth state handling failed:", error);
+        this.currentUser = firebaseUser ? this.toBasicUser(firebaseUser) : null;
+        this.notifyAuthChange();
+        this.resolveReady();
+        this.showAuthError(error);
+      });
+    }, error => {
+      console.error("Firebase auth state error:", error);
+      this.currentUser = null;
+      this.notifyAuthChange();
+      this.resolveReady();
+      this.showAuthError(error);
+    });
+  }
+
+  async syncFirebaseUser(firebaseUser) {
+    if (!firebaseUser) {
+      await this.handleFirebaseUser(null);
+      return this.currentUser;
+    }
+
+    if (this.userSync && this.userSync.uid === firebaseUser.uid) {
+      await this.userSync.promise;
+      return this.currentUser;
+    }
+
+    const userSync = {
+      uid: firebaseUser.uid,
+      promise: this.handleFirebaseUser(firebaseUser)
+    };
+    this.userSync = userSync;
+    try {
+      await userSync.promise;
+      return this.currentUser;
+    } finally {
+      if (this.userSync === userSync) this.userSync = null;
     }
   }
 
-  toLifeLinkUser(firebaseUser) {
-    const isAdmin = firebaseUser.email === LIFELINK_ADMIN_EMAIL && firebaseUser.emailVerified;
+  toBasicUser(firebaseUser) {
     return {
       id: firebaseUser.uid,
-      name: firebaseUser.displayName || firebaseUser.email,
-      email: firebaseUser.email,
-      role: isAdmin ? "admin" : "donor",
+      name: firebaseUser.displayName || firebaseUser.email || "LifeLink user",
+      email: firebaseUser.email || "",
       donorId: null,
-      authProvider: firebaseUser.providerData[0]?.providerId || "password",
+      isAdmin: false,
       emailVerified: firebaseUser.emailVerified
     };
   }
 
-  loadSession() {
-    try {
-      const data = localStorage.getItem(this.sessionKey);
-      return data ? JSON.parse(data) : null;
-    } catch (e) {
-      console.error("Session load error:", e);
-      return null;
-    }
-  }
-
-  saveSession(user) {
-    this.currentUser = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      donorId: user.donorId || null,
-      loginTime: new Date().toISOString()
-    };
-    localStorage.setItem(this.sessionKey, JSON.stringify(this.currentUser));
-    this.onAuthChange();
-  }
-
-  login(email, password) {
-    if (this.cloudAuth) {
-      throw new Error("Use Continue with Google to sign in.");
-    }
-    if (!email || !password) {
-      throw new Error("Please enter both email address and password.");
-    }
-
-    const user = window.LifeLinkDB.findUserByCredentials(email, password);
-    if (!user) {
-      throw new Error("Invalid email or password. Please verify your credentials.");
-    }
-
-    this.saveSession(user);
-    return this.currentUser;
-  }
-
-  async signInWithGoogle() {
-    if (!this.cloudAuth) {
-      throw new Error("Google sign-in is unavailable because Firebase is not configured.");
-    }
-
-    const provider = new firebase.auth.GoogleAuthProvider();
-    const result = await this.cloudAuth.signInWithPopup(provider);
-    this.currentUser = this.toLifeLinkUser(result.user);
-    this.onAuthChange();
-    return this.currentUser;
-  }
-
-  async signInWithEmailPassword(email, password) {
-    if (!this.cloudAuth) {
-      throw new Error("Email and password sign-in is unavailable because Firebase is not configured.");
-    }
-    if (!email || !password) {
-      throw new Error("Please enter both email address and password.");
-    }
-
-    const result = await this.cloudAuth.signInWithEmailAndPassword(email.trim(), password);
-    this.currentUser = this.toLifeLinkUser(result.user);
-    this.onAuthChange();
-    return this.currentUser;
-  }
-
-  async logout() {
-    if (this.cloudAuth) {
-      await this.cloudAuth.signOut();
+  async handleFirebaseUser(firebaseUser) {
+    if (!firebaseUser) {
+      this.currentUser = null;
+      this.notifyAuthChange();
+      this.resolveReady();
       return;
     }
 
-    this.currentUser = null;
-    localStorage.removeItem(this.sessionKey);
-    this.onAuthChange();
+    const userRef = doc(db, "users", firebaseUser.uid);
+    const userSnapshot = await getDoc(userRef);
+    const profile = userSnapshot.exists() ? userSnapshot.data() : null;
+
+    const userData = {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email || "",
+      displayName: (firebaseUser.displayName || "LifeLink user").slice(0, 100)
+    };
+    if (firebaseUser.emailVerified) {
+      userData.updatedAt = serverTimestamp();
+      if (!userSnapshot.exists()) userData.createdAt = serverTimestamp();
+      await setDoc(userRef, userData, { merge: true });
+    }
+
+    const token = await getIdTokenResult(firebaseUser);
+    const claims = token.claims || {};
+    this.currentUser = {
+      id: firebaseUser.uid,
+      name: userData.displayName,
+      email: userData.email,
+      donorId: firebaseUser.emailVerified && profile && profile.donorProfile ? firebaseUser.uid : null,
+      isAdmin: claims.admin === true && firebaseUser.emailVerified,
+      emailVerified: firebaseUser.emailVerified,
+      authProvider: firebaseUser.providerData[0]?.providerId || "password"
+    };
+
+    this.notifyAuthChange();
+    this.resolveReady();
+  }
+
+  async signInWithGoogle() {
+    const provider = new GoogleAuthProvider();
+    const result = await signInWithPopup(auth, provider);
+    return this.syncFirebaseUser(result.user);
+  }
+
+  async signInWithEmailPassword(email, password) {
+    if (!email || !password) {
+      throw new Error("Please enter both email address and password.");
+    }
+
+    const result = await signInWithEmailAndPassword(auth, email.trim(), password);
+    return this.syncFirebaseUser(result.user);
+  }
+
+  async createEmailPasswordAccount(email, password) {
+    if (!email || !password) {
+      throw new Error("Please enter both email address and password.");
+    }
+    if (password.length < 6) {
+      throw new Error("Choose a password with at least 6 characters.");
+    }
+
+    const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    await sendEmailVerification(result.user);
+    return this.syncFirebaseUser(result.user);
+  }
+
+  async reloadCurrentUser() {
+    if (!auth.currentUser) throw new Error("Sign in before refreshing your account.");
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    return this.syncFirebaseUser(auth.currentUser);
+  }
+
+  async logout() {
+    await signOut(auth);
+  }
+
+  async deleteAccount() {
+    if (!auth.currentUser) throw new Error("Sign in again before deleting your account.");
+    const deleteAccount = httpsCallable(functions, "deleteMyAccount");
+    await deleteAccount();
+    await signOut(auth);
   }
 
   getCurrentUser() {
@@ -128,38 +176,40 @@ class LifeLinkAuth {
   }
 
   isAdmin() {
-    if (this.cloudAuth) {
-      const user = this.cloudAuth.currentUser;
-      return !!user && user.email === LIFELINK_ADMIN_EMAIL && user.emailVerified;
-    }
-    return this.currentUser && this.currentUser.role === "admin";
+    return !!this.currentUser && this.currentUser.isAdmin === true;
   }
 
   isDonor() {
-    return !!this.currentUser && this.currentUser.role === "donor";
+    return !!this.currentUser && !!this.currentUser.donorId;
   }
 
-  /**
-   * One-click demo login for examiner viva demonstration
-   */
-  quickDemoLogin(role = "admin") {
-    if (this.cloudAuth) {
-      throw new Error("Demo accounts are disabled when Firebase sign-in is active.");
-    }
-    if (role === "admin") {
-      return this.login("admin@lifelink.org", "Admin@1234");
-    } else if (role === "donor") {
-      return this.login("priya.sharma@example.com", "Donor@1234");
+  async refreshUserProfile() {
+    const user = auth.currentUser;
+    if (!user) return;
+    const snapshot = await getDoc(doc(db, "users", user.uid));
+    const profile = snapshot.exists() ? snapshot.data() : null;
+    if (this.currentUser) {
+      this.currentUser.donorId = profile && profile.donorProfile ? user.uid : null;
+      this.notifyAuthChange();
     }
   }
 
-  onAuthChange() {
-    // Notify application controller to re-render navbar and dashboard states
+  notifyAuthChange() {
     if (window.LifeLinkApp && typeof window.LifeLinkApp.handleAuthChange === "function") {
       window.LifeLinkApp.handleAuthChange(this.currentUser);
     }
   }
+
+  showAuthError(error) {
+    const message = getFirebaseErrorMessage(error, "Your sign-in state could not be loaded.");
+    if (window.LifeLinkApp) {
+      window.LifeLinkApp.showToast("Sign-In Error", message, "error");
+    } else {
+      window.LifeLinkStartupError = message;
+    }
+  }
 }
 
-// Global Auth Singleton instance
 window.LifeLinkAuth = new LifeLinkAuth();
+
+export { LifeLinkAuth };
