@@ -116,6 +116,15 @@ lifelink/
 1. In the `lifelink` folder, double-click `start.bat`.
 2. A PowerShell lightweight server will spin up at `http://localhost:8090/` and automatically launch your default browser!
 
+### Local Firebase emulators
+The frontend server does not start Firebase services. For isolated local testing, open a second terminal in the project folder and run:
+
+```powershell
+firebase emulators:start --project demo-lifelink-rules-test --only auth,firestore,functions
+```
+
+This starts Auth on port `9099`, Firestore on `8080`, and Functions on `5001`. When the frontend is served from `localhost` or `127.0.0.1`, it connects to these emulators instead of production Firebase. Use synthetic data only; do not import production records.
+
 ### Option C: Direct Browser Opening
 Do not open the HTML via `file://`. Firebase modular imports and Google sign-in require an HTTP origin. Use the included server or VS Code Live Server.
 
