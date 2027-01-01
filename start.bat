@@ -2,7 +2,7 @@
 title LifeLink — Blood Donation Management System
 echo ==============================================================
 echo   LIFELINK — BLOOD DONATION MANAGEMENT SYSTEM
-echo   BTech CSE326 Academic Capstone Project
+echo   LifeLink - Community Blood Donation Platform
 echo ==============================================================
 echo.
 echo Starting local web server on http://localhost:8090...

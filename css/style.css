@@ -1,6 +1,6 @@
 /* ===================================================================
    LIFELINK — BLOOD DONATION MANAGEMENT SYSTEM
-   BTech CSE326 Academic Capstone Project
+   LifeLink community blood donation platform
    Design Direction: Sophisticated Wine/Burgundy Healthcare-Tech Theme
    =================================================================== */
 
@@ -299,16 +299,31 @@ button, input, select, textarea {
   font-size: 0.825rem;
   font-weight: 500;
   display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
   text-align: center;
 }
 
+.emergency-top-ticker > span,
+.emergency-top-ticker a {
+  display: inline;
+  white-space: nowrap;
+}
+
+.emergency-top-ticker > span {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .emergency-top-ticker a {
   color: #FFD4DE;
   text-decoration: underline;
   font-weight: 600;
+  flex: 0 0 auto;
 }
 
 /* ===================================================================
@@ -1629,7 +1644,7 @@ input:checked + .slider:before {
   padding-left: 4px;
 }
 
-.footer-academic-badge {
+.footer-community-note {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: var(--radius-md);
@@ -1637,7 +1652,7 @@ input:checked + .slider:before {
   margin-bottom: 1.5rem;
 }
 
-.academic-badge-tag {
+.community-note-tag {
   font-size: 0.75rem;
   font-weight: 700;
   color: #FFAEBF;
@@ -1646,7 +1661,7 @@ input:checked + .slider:before {
   margin-bottom: 0.4rem;
 }
 
-.academic-badge-text {
+.community-note-text {
   font-size: 0.8rem;
   color: #E2D3D7;
   line-height: 1.5;

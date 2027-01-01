@@ -1,13 +1,12 @@
 /**
  * LIFELINK — SYSTEM CONFIGURATION & STATIC REFERENCE DATA
- * BTech CSE326 Academic Capstone Project
+ * LifeLink community blood donation platform
  */
 
 const LIFELINK_CONFIG = {
   appName: "LifeLink",
   tagline: "Every Drop Connects a Life.",
   version: "2.4.0",
-  academicCourse: "BTech CSE326 - Internet & Web Programming",
   
   // Retained only to export records from the previous browser-local version.
   LEGACY_STORAGE_KEYS: {

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="LifeLink — Blood Donation Management System. Connecting voluntary blood donors with hospitals and recipients across India. BTech CSE326 Capstone Project.">
-  <meta name="keywords" content="blood donation, voluntary donor, blood bank, healthcare tech, emergency blood, compatibility, BTech CSE326">
+  <meta name="description" content="LifeLink — A community blood donation platform connecting voluntary blood donors with people and hospitals across India.">
+  <meta name="keywords" content="blood donation, voluntary donor, blood donation network, healthcare, emergency blood, blood compatibility">
   <title>LifeLink — Every Drop Connects a Life.</title>
 
   <!-- Google Fonts: Inter & Outfit -->
@@ -393,7 +393,7 @@
             <div class="disclaimer-callout">
               <i class="fa-solid fa-triangle-exclamation"></i>
               <p>
-                <strong>MANDATORY CLINICAL DISCLAIMER:</strong> This compatibility matrix is for general academic and educational reference only. Actual transfusions mandate formal laboratory blood typing, antibody screening, and crossmatching conducted by a licensed hospital blood bank. Do not rely on this chart for clinical diagnosis or self-treatment.
+                <strong>MANDATORY CLINICAL DISCLAIMER:</strong> This compatibility information is educational and does not replace medical advice. Actual transfusions require laboratory blood typing, antibody screening, and crossmatching by a licensed hospital blood bank.
               </p>
             </div>
           </div>
@@ -525,7 +525,7 @@
             <span class="section-badge"><i class="fa-solid fa-hand-holding-heart"></i> Save Lives</span>
             <h2 class="section-title">Register as a Voluntary Blood Donor</h2>
             <p class="section-desc">Join our trusted network of humanitarian volunteers. Your contact details remain confidential and are accessed exclusively through privacy-safe patient requests. Punjab donors can enter any city, village, or locality and their PIN code.</p>
-            <p class="section-desc">Donor records and blood requests are stored in Cloud Firestore and shared across devices. Donor contact details remain private; this academic service is not an emergency medical provider.</p>
+            <p class="section-desc">Donor records and blood requests are securely stored and available across devices. Personal contact details remain private, and LifeLink is not a substitute for an authorized blood bank or emergency medical service.</p>
           </div>
 
           <div class="form-card">
@@ -666,7 +666,7 @@
             <div>
               <strong style="color: var(--emergency); font-size: 0.95rem;">CRITICAL MEDICAL PROTOCOL:</strong>
               <p style="color: #7B1E28; font-size: 0.85rem; margin: 0.25rem 0 0 0; line-height: 1.45;">
-                LifeLink is an academic voluntary coordination system. In acute trauma, catastrophic hemorrhage, or surgical crises, please <strong>immediately contact your hospital blood bank or National Emergency Services (108/102)</strong> before or concurrently with submitting this web request.
+                LifeLink helps coordinate voluntary donors, but it is not an emergency dispatch service. In acute trauma, catastrophic bleeding, or a surgical crisis, <strong>immediately contact your hospital blood bank or National Emergency Services (108/102)</strong> before or alongside submitting this request.
               </p>
             </div>
           </div>
@@ -1099,40 +1099,40 @@
 
 
     <!-- =============================================================== -->
-    <!-- VIEW 8: ABOUT US & ACADEMIC CAPSTONE DETAILS -->
+    <!-- VIEW 8: ABOUT LIFE LINK -->
     <!-- =============================================================== -->
     <div id="view-about" class="page-view" style="display: none;">
       <section class="section-wrapper">
         <div class="container" style="max-width: 900px;">
           <div class="section-header">
-            <span class="section-badge"><i class="fa-solid fa-graduation-cap"></i> Academic Capstone Project</span>
+            <span class="section-badge"><i class="fa-solid fa-heart-circle-check"></i> Community Blood Network</span>
             <h2 class="section-title">About the LifeLink Initiative</h2>
-            <p class="section-desc">A community-driven campaign encouraging people to register as voluntary blood donors and spread awareness about blood donation.</p>
+            <p class="section-desc">A community-driven platform helping people find willing blood donors, submit emergency appeals, and promote regular voluntary blood donation.</p>
           </div>
 
           <div style="background: #FFF; border: 1px solid var(--blush-border); border-radius: var(--radius-xl); padding: 2.5rem; box-shadow: var(--shadow-card); margin-bottom: 2.5rem;">
             <h3 style="font-size: 1.35rem; color: var(--burgundy-deep); margin-bottom: 1rem;">
-              <i class="fa-solid fa-bullseye" style="color: var(--wine-primary);"></i> Project Mission & Objectives
+              <i class="fa-solid fa-bullseye" style="color: var(--wine-primary);"></i> Mission & Purpose
             </h3>
             <p style="color: var(--text-secondary); line-height: 1.7; margin-bottom: 1.25rem;">
-              In emergencies across India, critical delays occur because families must frantically call contacts or broadcast unverified phone numbers across social media. <strong>LifeLink</strong> solves this by creating a centralized, privacy-conscious digital bridge connecting voluntary donors with verified blood appeals.
+              Families and hospitals often lose valuable time searching for donors or sharing unverified appeals across social media. <strong>LifeLink</strong> provides a focused, privacy-conscious way to connect willing voluntary donors with genuine blood requests.
             </p>
             <p style="color: var(--text-secondary); line-height: 1.7;">
-              Unlike ad-hoc WhatsApp forwards, LifeLink respects medical donation cooldowns (90 days interval), enforces strict privacy by never broadcasting raw telephone numbers to public scrapers, and incorporates an interactive red blood cell compatibility engine based on standard clinical immunology.
+              LifeLink encourages responsible donation by tracking donation cooldowns, protecting personal contact information, and helping users understand basic red blood cell compatibility. Final eligibility and transfusion decisions remain with qualified medical professionals.
             </p>
           </div>
 
           <div class="awareness-grid" style="margin-bottom: 2.5rem;">
             <div class="criteria-card">
               <h4 style="font-size: 1.15rem; color: var(--burgundy-deep); margin-bottom: 0.75rem;">
-                <i class="fa-solid fa-code" style="color: var(--wine-primary);"></i> Technical Architecture
-              </h4>
+                  <i class="fa-solid fa-hands-holding-circle" style="color: var(--wine-primary);"></i> How LifeLink Helps
+                </h4>
               <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.65rem; font-size: 0.875rem; color: var(--text-secondary);">
-                <li><strong>Front-End Architecture:</strong> Semantic HTML5, CSS3 Custom Properties, Responsive Grid & Flexbox.</li>
-                <li><strong>Visual Tokens:</strong> Wine & Burgundy theme (#64152F, #3D0B1D, #A63A58, #F8EDEF).</li>
-                <li><strong>State & Storage:</strong> Firebase Authentication and Cloud Firestore with owner-protected personal records.</li>
-                <li><strong>Geographic Engine:</strong> Dual-layer mapping with Leaflet OpenStreetMap and Google Maps API support.</li>
-                <li><strong>Data Visualization:</strong> Interactive Chart.js analytics for administrative insights.</li>
+                  <li><strong>Volunteer Registration:</strong> Join the donor network and keep your availability up to date.</li>
+                  <li><strong>Blood Requests:</strong> Submit a structured appeal for a patient and hospital.</li>
+                  <li><strong>Donor Discovery:</strong> Search by blood group, location, and donor availability.</li>
+                  <li><strong>Request Tracking:</strong> Check public progress updates using a request reference.</li>
+                  <li><strong>Privacy Protection:</strong> Personal contact details are shared only through approved communication channels.</li>
               </ul>
             </div>
 
@@ -1150,8 +1150,8 @@
           </div>
 
           <div style="text-align: center;">
-            <button class="btn btn-secondary" onclick="window.LifeLinkApp.openModal('viva-guide-modal')">
-              <i class="fa-solid fa-book-open"></i> Open Guide
+            <button class="btn btn-secondary" onclick="window.LifeLinkApp.openModal('user-guide-modal')">
+              <i class="fa-solid fa-book-open"></i> View User Guide
             </button>
           </div>
         </div>
@@ -1176,10 +1176,10 @@
           <p class="footer-brand-desc">
             An advanced digital blood donation management platform. Connecting volunteer donors with patients across India while upholding rigorous privacy safeguards.
           </p>
-          <div class="footer-academic-badge">
-            <div class="academic-badge-tag"><i class="fa-solid fa-graduation-cap"></i> Academic Prototype</div>
-            <p class="academic-badge-text">
-              Demonstration prototype for academic evaluation. Not an authorized blood transfusion service or clinical blood bank.
+          <div class="footer-community-note">
+            <div class="community-note-tag"><i class="fa-solid fa-heart"></i> Community Care</div>
+            <p class="community-note-text">
+              LifeLink supports voluntary donor coordination. It is not a replacement for authorized blood banks or emergency medical services.
             </p>
           </div>
         </div>
@@ -1193,7 +1193,7 @@
             <li><a href="#register">Become a Donor</a></li>
             <li><a href="#request-blood">Request Blood</a></li>
             <li><a href="#track-request">Track Request</a></li>
-            <li><a href="#about">About Project</a></li>
+            <li><a href="#about">About LifeLink</a></li>
           </ul>
         </div>
 
@@ -1217,7 +1217,7 @@
           <div style="display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem;">
             <div><i class="fa-solid fa-phone" style="color: #FFAEBF;"></i> <strong>108 / 102:</strong> National Emergency Medical Services</div>
             <div><i class="fa-solid fa-hospital" style="color: #FFAEBF;"></i> <strong>1910:</strong> National Blood Bank Information Helpline</div>
-            <div><i class="fa-solid fa-envelope" style="color: #FFAEBF;"></i> <strong>support@lifelink-prototype.org</strong></div>
+            <div><i class="fa-solid fa-envelope" style="color: #FFAEBF;"></i> <strong>support@lifelink.org</strong></div>
           </div>
         </div>
 
@@ -1428,8 +1428,8 @@
         <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">3. Account Controls</h4>
         <p style="margin-bottom: 1rem;">Donors can change search consent, export their profile as JSON, or request account deletion from the donor portal. Account deletion removes the account's donor profile, contact requests, owned blood requests, and Firebase Authentication account.</p>
 
-        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">4. Academic Disclaimer</h4>
-        <p>This website is an academic technology capstone for BTech CSE326. While operational as a functional prototype, it is not an authorized medical body.</p>
+        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.35rem;">4. Medical and Community Disclaimer</h4>
+        <p>LifeLink is a volunteer coordination platform, not a licensed blood bank or emergency medical provider. Donation eligibility, compatibility, and transfusion decisions must be handled by qualified medical professionals.</p>
       </div>
       <div class="modal-footer">
         <button class="btn btn-primary" onclick="window.LifeLinkApp.closeModal('privacy-modal')">I Understand</button>
@@ -1461,26 +1461,26 @@
   </div>
 
   <!-- ========================================== -->
-  <!-- MODAL: CSE326 VIVA & ARCHITECTURE GUIDE -->
+  <!-- MODAL: USER GUIDE -->
   <!-- ========================================== -->
-  <div class="modal-overlay" id="viva-guide-modal">
+  <div class="modal-overlay" id="user-guide-modal">
     <div class="modal-box">
       <div class="modal-header">
         <h3 class="modal-title"><i class="fa-solid fa-graduation-cap" style="color: var(--wine-primary);"></i>Guide</h3>
-        <button class="modal-close-btn" onclick="window.LifeLinkApp.closeModal('viva-guide-modal')">&times;</button>
+        <button class="modal-close-btn" onclick="window.LifeLinkApp.closeModal('user-guide-modal')">&times;</button>
       </div>
       <div class="modal-body" style="font-size: 0.88rem; line-height: 1.6; color: var(--text-secondary);">
-        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.25rem;">Key Talking Points for Viva Examiners:</h4>
+        <h4 style="color: var(--burgundy-deep); margin-bottom: 0.25rem;">How to Use LifeLink</h4>
         <ol style="padding-left: 1.25rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
-          <li><strong>Architecture:</strong> Single Page Application (SPA) architecture with clean hash-based routing (`#home`, `#find-donors`, `#admin-dashboard`, etc.) and modular ES6 object-oriented modules (`LifeLinkApp`, `LifeLinkDB`, `LifeLinkAuth`, `BloodCompatibility`, `LifeLinkMap`).</li>
-          <li><strong>Role-Based Access Control (RBAC):</strong> Admin, Registered Donor, and Guest. The admin routes and actions are protected against unauthorized tampering.</li>
-          <li><strong>Privacy Safeguards:</strong> Demonstration of Data Protection by Design. Public queries only show masked initials and approximate city coordinates. No scraper can extract donor mobile numbers.</li>
-          <li><strong>Cloud Storage:</strong> Firebase Authentication and Cloud Firestore store shared donor and request records; Firestore rules restrict access to private profile and request details.</li>
-          <li><strong>Compatibility Matrix:</strong> Algorithmic red blood cell matching that factors in ABO and Rh antigens, enabling the "Include Compatible Donors" search filter.</li>
+          <li><strong>Register as a donor:</strong> Create an account, verify your email, and add your blood group, location, and availability details.</li>
+          <li><strong>Request blood:</strong> Provide the hospital, patient, blood group, units needed, urgency, and a valid mobile number.</li>
+          <li><strong>Find donors:</strong> Search by blood group, state, city, PIN code, or availability, and review the compatibility information.</li>
+          <li><strong>Track progress:</strong> Use the reference shown after submission to view public request status updates.</li>
+          <li><strong>Protect your privacy:</strong> Keep contact details accurate, give consent explicitly, and use the protected relay instead of sharing personal details publicly.</li>
         </ol>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-primary" onclick="window.LifeLinkApp.closeModal('viva-guide-modal')">Done</button>
+        <button class="btn btn-primary" onclick="window.LifeLinkApp.closeModal('user-guide-modal')">Done</button>
       </div>
     </div>
   </div>

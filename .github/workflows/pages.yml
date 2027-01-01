@@ -16,7 +16,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix functions
+      - name: Run map tests
+        run: npm run test:map
+      - name: Run Firebase emulator tests
+        run: npm run test:rules
+
   deploy:
+    needs: test
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -26,10 +51,17 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Prepare static deployment artifact
+        run: |
+          mkdir -p lifelink-site
+          cp index.html lifelink-site/
+          cp standalone.html lifelink-site/
+          cp -r css js assets lifelink-site/
+          touch lifelink-site/.nojekyll
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: lifelink-site
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4

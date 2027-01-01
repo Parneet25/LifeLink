@@ -1,6 +1,6 @@
 # ===================================================================
 # LIFELINK - LOCAL HTTP DEVELOPMENT SERVER (PowerShell)
-# BTech CSE326 Academic Capstone Project
+# LifeLink Community Blood Donation Platform
 # ===================================================================
 
 $port = 8090
@@ -10,7 +10,7 @@ $root = $PSScriptRoot
 
 Write-Host "==========================================================" -ForegroundColor DarkRed
 Write-Host "  LifeLink - Blood Donation Management System" -ForegroundColor Red
-Write-Host "  BTech CSE326 Academic Capstone Platform" -ForegroundColor Yellow
+Write-Host "  Community Blood Donation Platform" -ForegroundColor Yellow
 Write-Host "==========================================================" -ForegroundColor DarkRed
 Write-Host "Serving from : $root" -ForegroundColor Cyan
 Write-Host "Local URL    : $prefix" -ForegroundColor Green

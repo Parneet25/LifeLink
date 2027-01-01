@@ -1,6 +1,6 @@
 /**
  * LIFELINK — MAP INTEGRATION MODULE (LEAFLET & GOOGLE MAPS DUAL ENGINE)
- * BTech CSE326 Academic Capstone Project
+ * LifeLink privacy-safe donor map integration
  * Privacy-safe mapping: groups discoverable donors by city and state only.
  * No exact addresses are ever geocoded or displayed.
  */

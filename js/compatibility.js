@@ -1,6 +1,6 @@
 /**
  * LIFELINK — BLOOD COMPATIBILITY & CLINICAL EDUCATION MODULE
- * BTech CSE326 Academic Capstone Project
+ * LifeLink blood compatibility and clinical education module
  * Detailed Red Blood Cell (RBC) compatibility logic, population prevalence,
  * and interactive compatibility matrix renderer.
  */

@@ -1,6 +1,6 @@
 # LifeLink — Blood Donation Management System
 > **"Every Drop Connects a Life."**  
-> *BTech CSE326 (Internet & Web Programming) Academic Capstone Project*
+> *A community-first platform for voluntary blood donor coordination across India.*
 
 ---
 
@@ -70,7 +70,7 @@ lifelink/
 ├── firestore.rules             # Firestore Security Rules (ownership, privacy, admin claims)
 ├── firebase.json               # Firebase CLI rules, Functions and emulator configuration
 ├── .firebaserc                 # Existing Firebase project alias
-├── README.md                   # Complete academic documentation & viva guide
+├── README.md                   # Complete platform and deployment guide
 ├── package.json                # Firestore rules emulator test commands
 ├── functions/
 │   ├── index.js                # Trusted account deletion callable
@@ -218,6 +218,12 @@ firebase emulators:exec --project demo-lifelink-rules-test --only auth,firestore
 
 This command runs the Authentication, Firestore, and Functions emulators and skips migration-named tests. It covers donor summary creation, public/private request data, owner/admin access, callable consent, App Check rejection without a token, guest rate limiting, and account deletion. The `test:rules` npm script uses the same skip pattern; it does not execute the standalone ownership migration.
 
+Run the complete local test suite with:
+
+```powershell
+npm.cmd test
+```
+
 ---
 
 ## 🗺️ 10. Google Maps Configuration (Optional)
@@ -231,13 +237,13 @@ By default, LifeLink uses **Leaflet + OpenStreetMap**, which is 100% free and re
 
 ---
 
-## 🛡️ 11. Security, Privacy & Academic Disclaimers
+## 🛡️ 11. Security, Privacy & Medical Disclaimers
 
-1. **Academic Capstone Prototype**: LifeLink is an educational project created for **BTech CSE326**. It is not an authorized blood bank or clinical diagnostic service.
+1. **Community Coordination Platform**: LifeLink helps people connect voluntary blood donors with blood requests. It is not a licensed blood bank or emergency dispatch service.
 2. **Clinical Authority**: Final blood compatibility, donor eligibility, and transfusion protocols belong exclusively to qualified medical doctors and authorized blood transfusion centers.
 3. **Privacy Protection by Design**: Phone numbers and exact home coordinates are never publicly rendered to protect donors against web scraping and unsolicited marketing.
 4. **Account Controls**: Donors can change public-search consent, export their personal data as JSON, or delete their account and associated records.
 
 ---
 
-*LifeLink &bull; BTech CSE326 Academic Capstone Project &bull; 2026*
+*LifeLink &bull; Community Blood Donation Network &bull; 2027*

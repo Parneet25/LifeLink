@@ -1,6 +1,6 @@
 /**
  * LIFELINK — MAIN APPLICATION CONTROLLER
- * BTech CSE326 Academic Capstone Project
+ * LifeLink community blood donation application
  * Coordinates routing, form validations, search & filters,
  * dashboards, modal management, analytics charts, and toast alerts.
  */

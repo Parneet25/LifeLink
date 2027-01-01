@@ -6,6 +6,8 @@
     "node": ">=24.12.0"
   },
   "scripts": {
+    "test": "node --test tests/map.test.mjs && npm run test:rules",
+    "test:map": "node --test tests/map.test.mjs",
     "test:rules": "firebase emulators:exec --project demo-lifelink-rules-test --only auth,firestore,functions \"node --test --test-skip-pattern=migration tests/firestore.rules.test.mjs\""
   },
   "devDependencies": {
